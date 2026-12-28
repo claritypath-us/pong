@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { fillNames, parseBanter, pickLine } from './banter.js';
+import { fillNames, noBanter, parseBanter, pickLine } from './banter.js';
 
 test('trashtalk.yaml is valid and every section has lines', () => {
   const banter = parseBanter(fs.readFileSync(new URL('./trashtalk.yaml', import.meta.url), 'utf8'));
@@ -9,8 +9,8 @@ test('trashtalk.yaml is valid and every section has lines', () => {
 });
 
 test('tolerates missing sections, empty bullets and numbers', () => {
-  assert.deepEqual(parseBanter('point:\n  - 100\n  -\n'), { point: ['100'], game: [], match: [] });
-  assert.deepEqual(parseBanter(''), { point: [], game: [], match: [] });
+  assert.deepEqual(parseBanter('point:\n  - 100\n  -\n'), { ...noBanter(), point: ['100'] });
+  assert.deepEqual(parseBanter(''), noBanter());
 });
 
 test('explains an unquoted colon', () => {

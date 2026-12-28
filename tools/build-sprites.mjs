@@ -182,6 +182,37 @@ function pixels(name, rows) {
   save(name, out);
 }
 
+/**
+ * Cuts a piece out of the logo artwork, cleans the faint specks off its black
+ * background, and shrinks it to fit centred in the output size.
+ * @param {string} name Output file name.
+ * @param {[number, number, number, number]} box Left, top, width and height to cut.
+ * @param {[number, number]} size Output width and height.
+ */
+function logo(name, [left, top, w, h], [outW, outH]) {
+  const src = PNG.sync.read(fs.readFileSync(new URL('../brand/picklepong.png', import.meta.url)));
+  const out = new PNG({ width: outW, height: outH });
+  const scale = Math.max(w / outW, h / outH);
+  const padX = (outW * scale - w) / 2;
+  const padY = (outH * scale - h) / 2;
+  const SAMPLES = 4; // per axis, averaged for smooth edges
+  for (let y = 0; y < outH; y++) {
+    for (let x = 0; x < outW; x++) {
+      let sum = 0;
+      for (let s = 0; s < SAMPLES * SAMPLES; s++) {
+        const sx = Math.floor((x + ((s % SAMPLES) + 0.5) / SAMPLES) * scale - padX);
+        const sy = Math.floor((y + (Math.floor(s / SAMPLES) + 0.5) / SAMPLES) * scale - padY);
+        if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+        const i = ((top + sy) * src.width + left + sx) * 4;
+        const lum = (luminance(src.data[i], src.data[i + 1], src.data[i + 2]) * src.data[i + 3]) / 255;
+        sum += Math.max(0, Math.min(255, (lum - 80) * 2));
+      }
+      put(out, x, y, Math.round(sum / (SAMPLES * SAMPLES)));
+    }
+  }
+  fs.writeFileSync(new URL(`${name}.png`, ASSETS), PNG.sync.write(out, { colorType: 0 }));
+}
+
 fs.mkdirSync(ASSETS, { recursive: true });
 character('girl', [
   { name: 'bunches_bg', tone: tails, dy: 6 },
@@ -201,8 +232,15 @@ character('boy', [
 ]);
 court();
 pixels('ball', ['..3333..', '.333323.', '33333233', '33332333', '33323333', '33233332', '.233332.', '..2222..']);
+/** A pickleball paddle: edge guard, long grey face, short wrapped handle. */
+const PADDLE_TOP = ['....333333....', '..3333333333..', '.333222222333.', '.332222222233.'];
 pixels('paddle', [
-  '.3333.',
-  ...Array.from({ length: 48 }, (_, y) => (y > 20 && y < 28 ? (y % 2 ? '300003' : '311113') : '333323')),
-  '.3333.',
+  ...PADDLE_TOP,
+  ...Array(38).fill('33222222222233'),
+  ...PADDLE_TOP.toReversed(),
+  ...Array.from({ length: 11 }, (_, y) => (y % 3 === 2 ? '....300003....' : '....311113....')),
+  '....333333....',
 ]);
+// Each box is x, y, width, height in brand/picklepong.png.
+logo('logo', [76, 80, 1560, 600], [780, 300]);
+logo('icon', [507, 82, 440, 350], [128, 128]);

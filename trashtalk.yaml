@@ -1,15 +1,16 @@
 # TRASH TALK
 #
 # Add a line: start it with "  - " and put the words in "double quotes".
-# The winner of the point says it, in a speech bubble.
+# The winner of the point talks first, in a speech bubble. The loser then
+# answers back with a line from the matching "_reply" list.
 #
-#   WINNER  becomes the name of the player who just won
-#   LOSER   becomes the name of the player who just lost
+#   WINNER  becomes the name of the player who just won the point
+#   LOSER   becomes the name of the player who just lost the point
 #
 # Keep it friendly, and under about 60 characters so it fits on a phone.
 # Save, refresh the page, and your new line is in the mix.
 
-# After winning a normal point
+# After winning a point
 point:
   - "Too easy, LOSER!"
   - "Was that your racket or a pancake?"
@@ -27,13 +28,23 @@ point:
   - "Nice try, LOSER. Emphasis on try!"
   - "That one had your name on it, LOSER!"
 
-# After winning a game
-game:
-  - "Game WINNER! Snack break, LOSER?"
-  - "I'll sign autographs later!"
-  - "Put that one on the fridge!"
-  - "LOSER, I accept apologies in cookies."
-  - "And that's how it's done!"
+# The loser of the point answers back
+point_reply:
+  - "Lucky bounce, WINNER!"
+  - "The sun was in my eyes!"
+  - "I was letting you win!"
+  - "Enjoy it, WINNER. It won't last!"
+  - "My paddle has a hole in it!"
+  - "That was a practice one, right?"
+  - "Big talk for a tiny lead!"
+  - "Hold my juice box, WINNER."
+  - "I'm just warming up!"
+  - "Pickles have beaten me harder than that!"
+  - "Even a broken clock wins a point, WINNER!"
+  - "Shh, I'm plotting my comeback."
+  - "I blinked. It happens."
+  - "You had wind assistance!"
+  - "Say that again after my next serve!"
 
 # After winning the whole match
 match:
@@ -41,3 +52,17 @@ match:
   - "Bow before the paddle! Rematch, LOSER?"
   - "Winner picks the ice cream flavour!"
   - "Undefeated! Please ignore all other days."
+  - "Game WINNER! Snack break, LOSER?"
+  - "I'll sign autographs later!"
+  - "Put that one on the fridge!"
+  - "LOSER, I accept apologies in cookies."
+  - "And that's how it's done!"
+
+# The loser of the whole match answers back
+match_reply:
+  - "Best of three, WINNER?"
+  - "I demand a recount!"
+  - "Good game, WINNER. Now do it again!"
+  - "Fine, but I'm keeping the ball."
+  - "I peaked in warm-ups."
+  - "Tell no one about this, WINNER."

@@ -1,6 +1,6 @@
-# PONG
+# PICKLEPONG
 
-A mobile-friendly, black-and-white Pong with tennis scoring. A girl with
+A mobile-friendly, black-and-white Pong with pickleball paddles and prime-number scoring. A girl with
 pigtails plays the left paddle, a boy in shorts the right. Built with
 [Phaser](https://phaser.io) and Liberated Pixel Cup (LPC) art. No build step.
 
@@ -20,8 +20,13 @@ work: browsers block modules and images loaded from `file://`.
 
 ## Controls
 
-- Touch: drag on the left/right half of the court to move that paddle, or use the on-screen buttons.
-- Keyboard: `W`/`S` for the girl, `Up`/`Down` for the boy, `Space` to start.
+- Touch: drag on the left/right half of the court to move that paddle, or use the on-screen buttons. Tap **SERVE** to serve.
+- Keyboard: `W`/`S` for the girl, `Up`/`Down` for the boy, `Space` to start and to serve, `M` for sound.
+
+The server holds the ball on their paddle. Serve while moving to aim the ball
+that way. Whoever wins the point serves next.
+
+The **♫** button steps through music and effects, effects only, and silence.
 
 ## Play online
 
@@ -38,20 +43,22 @@ The two browsers talk through a small Cloudflare Worker, described in
 Click or tap a name on the scoreboard to change it (up to 10 characters). The
 rally pauses while you type, except online. Names go back to GIRL and BOY on a refresh.
 
-The winner of each point says a line from [trashtalk.yaml](trashtalk.yaml). Add
+The winner of each point says a line from [trashtalk.yaml](trashtalk.yaml), and
+the loser answers from the matching `_reply` list. Add
 your own there; the instructions are at the top of the file.
 
 ## Scoring
 
-Points go 0, 15, 30, 40, game, with deuce and advantage. First to 3 games, two
-clear, wins the set; change `GAMES_TO_WIN` in `tennis.js` for longer matches.
-The scoreboard shows games in the outlined box and points in the white one.
+Each point moves you to the next prime: 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31,
+37. First to 37 wins the match. The list is `PRIMES` in `scoring.js`; a shorter
+list makes a shorter match.
 
 ## Development
 
-- `script.js`: Phaser scene, physics and input. `tennis.js`: scoring rules.
+- `script.js`: Phaser scene, physics and input. `scoring.js`: scoring rules.
+- `sound.js`: music, effects and crowd, synthesised in the browser.
 - `online.js`: online connection and dialog. `protocol.js`: message rules shared with the server.
 - `npm test`: scoring tests, and a check that `trashtalk.yaml` is valid.
-- `npm install && npm run sprites`: rebuild `assets/` from `tools/lpc-layers/`.
+- `npm install && npm run sprites`: rebuild `assets/` from `tools/lpc-layers/` and `brand/`.
 
 Art licences and authors are in [CREDITS.md](CREDITS.md).

@@ -1,22 +1,25 @@
 /**
- * PONG: Phaser scene, input and scoreboard. Scoring rules live in tennis.js,
- * the online connection in online.js.
+ * PICKLEPONG: Phaser scene, input and scoreboard. Scoring rules live in
+ * scoring.js, the online connection in online.js, music and effects in sound.js.
  */
-import { fillNames, parseBanter, pickLine } from './banter.js';
+import { fillNames, noBanter, parseBanter, pickLine } from './banter.js';
 import { dialogOpen, online, send, sendPaddle, setUpOnline } from './online.js';
-import { awardPoint, callScore, newScore, opponent, pointLabel } from './tennis.js';
+import { awardPoint, callScore, newScore, opponent, pointLabel } from './scoring.js';
+import { nextSoundMode, playSound, soundMode, unlockSound } from './sound.js';
 
-/** @typedef {import('./tennis.js').Side} Side */
+/** @typedef {import('./scoring.js').Side} Side */
 
 const Phaser = window.Phaser;
 
 // --- Logical court (Phaser scales it to fit the screen) ---
 const COURT = { w: 800, h: 600 };
-const PADDLE = { w: 12, h: 100, margin: 72, speed: 480 }; // px/sec; margin leaves room for the child
+const PADDLE = { w: 28, h: 116, margin: 62, speed: 480 }; // px/sec; margin leaves room for the child
 const BALL = { r: 8, speed: 340, maxSpeed: 700, spin: 0.35 };
 const PIXEL = 2; // screen size of one art pixel
-const SERVE_DELAY = 1800; // ms between points, long enough to read the call
-const BUBBLE_TIME = 3500; // ms; outlasts the serve, which heads away from the talker
+const SERVE_DELAY = 2.4; // seconds between points, long enough for both players to talk
+const FIRST_SERVE_DELAY = 0.4; // seconds, so the tap that starts a match does not also serve
+const SERVE_AIM = Math.PI / 5; // steepest serve, from a paddle moving at full speed
+const REPLY_DELAY = 1200; // ms before the loser answers back
 /** @type {Side[]} */
 const SIDES = ['left', 'right'];
 
@@ -28,7 +31,11 @@ const ROW = { left: 9, front: 18, right: 27 };
 const courtEl = document.getElementById('court');
 const hud = document.getElementById('hud');
 const overlay = document.getElementById('overlay');
-const bubble = document.getElementById('bubble');
+const bubbles = { left: document.getElementById('bubbleLeft'), right: document.getElementById('bubbleRight') };
+const splash = document.getElementById('splash');
+const splashButton = document.getElementById('splashButton');
+const serveButton = document.getElementById('serveButton');
+const soundButton = document.getElementById('soundButton');
 const touchControls = document.getElementById('touchControls');
 const isTouch = window.matchMedia('(pointer: coarse)').matches;
 
@@ -41,13 +48,13 @@ const names = { left: 'GIRL', right: 'BOY' };
 /** True while a name is being typed; the rally waits. */
 let editing = false;
 /** @type {import('./banter.js').Banter} */
-let banter = { point: [], game: [], match: [] };
-let lastLine;
-let bubbleTimer = 0;
-/** @type {Side} */
-let talker = 'left';
-let serveDir = 1;
-let serveAngle = 0;
+let banter = noBanter();
+/** The last taunt and reply, so neither is repeated straight away. */
+let lastTaunt;
+let lastReply;
+let replyTimer = 0;
+/** Who holds the ball. @type {Side} */
+let server = 'left';
 let serveTimer = 0;
 /** Online only: the server's rally number, and where the opponent's paddle is heading. */
 let rally = 0;
@@ -55,11 +62,11 @@ let remoteY = 0;
 /** Online only: the defender let the ball by; and how long we have waited to hear. */
 let ballPassed = false;
 let waitTime = 0;
-/** Things that happened over the network, for the scene to animate. */
-const networkEvents = [];
+/** Hits and points waiting for the scene to animate and sound. */
+const events = [];
 const paddles = {
-  left: { y: (COURT.h - PADDLE.h) / 2, target: null },
-  right: { y: (COURT.h - PADDLE.h) / 2, target: null },
+  left: { y: (COURT.h - PADDLE.h) / 2, target: null, speed: 0 },
+  right: { y: (COURT.h - PADDLE.h) / 2, target: null, speed: 0 },
 };
 const ball = { x: COURT.w / 2, y: COURT.h / 2, dx: 0, dy: 0 };
 const keys = new Set();
@@ -105,7 +112,8 @@ class CourtScene extends Phaser.Scene {
     this.scale.on('resize', fitHud);
     fitHud();
     showHelp();
-    setUpOnline({ onJoined, onMessage, onLeft });
+    splashButton.textContent = isTouch ? 'Tap to play' : 'Press any key';
+    splashButton.disabled = false;
   }
 
   /**
@@ -115,13 +123,19 @@ class CourtScene extends Phaser.Scene {
    */
   update(_time, delta) {
     const ms = Math.min(delta, 1000 / 30);
-    for (const event of [...networkEvents.splice(0), step(ms / 1000)]) {
-      if (event?.hit) this.swing(event.hit);
-      if (event?.point) this.celebrate(event.point);
+    step(ms / 1000);
+    for (const event of events.splice(0)) {
+      if (event.hit) {
+        this.swing(event.hit);
+        playSound('hit');
+      } else {
+        this.celebrate(event.point);
+        playSound(phase === 'over' ? 'match' : 'point');
+      }
     }
 
     for (const side of SIDES) this.drawSide(side);
-    placeBubble();
+    placeBubbles();
     this.ballSprite.setPosition(ball.x, ball.y);
     this.ballSprite.rotation += ball.dx * ms * 0.00002;
   }
@@ -192,7 +206,6 @@ function updateScore() {
   for (const side of SIDES) {
     const suffix = side === 'left' ? 'Left' : 'Right';
     document.getElementById(`points${suffix}`).textContent = pointLabel(score, side);
-    document.getElementById(`games${suffix}`).textContent = String(score.games[side]);
   }
 }
 
@@ -249,107 +262,153 @@ async function loadBanter() {
 }
 
 /**
- * Has the winner say a line.
+ * Has the winner say a line and the loser answer back.
  * @param {Side} winner Side that won.
- * @param {import('./banter.js').Occasion} occasion What was won.
- * @param {number} roll Random number, 0 to 1; shared online so both see the same line.
+ * @param {'point' | 'match'} won What was won.
+ * @param {number} roll Random number, 0 to 1; shared online so both see the same lines.
  */
-function trashTalk(winner, occasion, roll) {
-  const line = pickLine(banter[occasion], lastLine, () => roll);
-  if (line === undefined) return;
-  lastLine = line;
-  talker = winner;
-  bubble.textContent = fillNames(line, names[winner], names[opponent(winner)]);
-  bubble.classList.toggle('right', winner === 'right');
-  bubble.classList.remove('hidden');
-  placeBubble();
-  clearTimeout(bubbleTimer);
-  if (occasion !== 'match') bubbleTimer = setTimeout(hideBubble, BUBBLE_TIME);
+function trashTalk(winner, won, roll) {
+  const loser = opponent(winner);
+  lastTaunt = pickLine(banter[won], lastTaunt, () => roll);
+  lastReply = pickLine(banter[`${won}_reply`], lastReply, () => (roll * 997) % 1);
+  const taunt = lastTaunt;
+  const reply = lastReply;
+  hideBubbles();
+  if (taunt !== undefined) say(winner, fillNames(taunt, names[winner], names[loser]));
+  if (reply !== undefined) {
+    replyTimer = setTimeout(() => say(loser, fillNames(reply, names[winner], names[loser])), REPLY_DELAY);
+  }
 }
 
-/** Hides the speech bubble. */
-function hideBubble() {
-  clearTimeout(bubbleTimer);
-  bubble.classList.add('hidden');
+/**
+ * Opens a speech bubble; it stays until the next serve.
+ * @param {Side} side Who is talking.
+ * @param {string} line What they say.
+ */
+function say(side, line) {
+  bubbles[side].textContent = line;
+  bubbles[side].classList.remove('hidden');
+  placeBubbles();
+  playSound('talk');
 }
 
-/** Keeps the bubble level with the talker, clear of the score call at the top. */
-function placeBubble() {
-  const y = ((paddles[talker].y + PADDLE.h / 2) / COURT.h) * 100;
-  bubble.style.top = `${Math.max(36, Math.min(84, y))}%`;
+/** Hides both speech bubbles and cancels a pending reply. */
+function hideBubbles() {
+  clearTimeout(replyTimer);
+  for (const side of SIDES) bubbles[side].classList.add('hidden');
+}
+
+/** Keeps each bubble level with its talker, clear of the score call and the serve button. */
+function placeBubbles() {
+  for (const side of SIDES) {
+    const y = ((paddles[side].y + PADDLE.h / 2) / COURT.h) * 100;
+    bubbles[side].style.top = `${Math.max(40, Math.min(64, y))}%`;
+  }
 }
 
 // --- Game flow ---
 
 /**
- * Centres the ball and queues the next serve.
- * @param {number} dir 1 to serve right, -1 to serve left.
- * @param {number} [angle] Direction in radians; up to 45 degrees either way.
+ * Hands the ball to a player, who may serve once the delay is over.
+ * @param {Side} side Server.
+ * @param {number} delay Seconds.
  */
-function queueServe(dir, angle = (Math.random() * 0.5 - 0.25) * Math.PI) {
-  ball.x = COURT.w / 2;
-  ball.y = COURT.h / 2;
+function queueServe(side, delay) {
+  server = side;
   ball.dx = 0;
   ball.dy = 0;
-  serveDir = dir;
-  serveAngle = angle;
   ballPassed = false;
   waitTime = 0;
-  serveTimer = SERVE_DELAY / 1000;
+  serveTimer = delay;
+  serveButton.classList.add('hidden');
   phase = 'serving';
+  holdBall();
 }
 
-/** Launches the queued serve. */
+/** Keeps the ball on the server's paddle. */
+function holdBall() {
+  ball.x = contactX(server);
+  ball.y = paddles[server].y + PADDLE.h / 2;
+}
+
+/**
+ * Tells whether the player at this device may serve now.
+ * @returns {boolean} True if a serve would count.
+ */
+function canServe() {
+  return phase === 'serving' && serveTimer <= 0 && (!online.side || online.side === server);
+}
+
+/** Asks for the serve, on the call and with the button. */
+function promptServe() {
+  const mine = canServe();
+  const who = online.side && mine ? 'Your serve' : `${names[server]} to serve`;
+  const how = isTouch ? 'tap SERVE' : 'press Space';
+  showOverlay(`${callScore(score)}. ${who}${mine ? `: ${how}` : ''}`);
+  serveButton.classList.toggle('right', server === 'right');
+  serveButton.classList.toggle('hidden', !mine);
+}
+
+/** Serves, if it is this device's turn. A moving paddle aims the ball the way it is going. */
 function serve() {
-  ball.dx = Math.cos(serveAngle) * BALL.speed * serveDir;
-  ball.dy = Math.sin(serveAngle) * BALL.speed;
+  if (!canServe()) return;
+  const aim = Math.max(-1, Math.min(1, paddles[server].speed / PADDLE.speed));
+  const angle = aim * SERVE_AIM + (Math.random() - 0.5) * 0.2;
+  ball.dx = Math.cos(angle) * BALL.speed * (server === 'left' ? 1 : -1);
+  ball.dy = Math.sin(angle) * BALL.speed;
+  // To the other browser a serve is simply the first hit of the rally.
+  if (online.side) send({ t: 'hit', rally, x: ball.x, y: ball.y, dx: ball.dx, dy: ball.dy });
+  events.push({ hit: server });
+  beginRally();
+}
+
+/** Clears the court of messages once the ball is in play. */
+function beginRally() {
   phase = 'playing';
+  serveButton.classList.add('hidden');
   hideOverlay();
+  hideBubbles();
 }
 
 /** Starts a match from the title or game-over screen, or asks the server to. */
 function start() {
   if (phase !== 'idle' && phase !== 'over') return;
   if (online.side) send({ t: 'start' });
-  else beginMatch(Math.random() < 0.5 ? 1 : -1);
+  else beginMatch(Math.random() < 0.5 ? 'left' : 'right');
 }
 
 /**
  * Resets everything and queues the first serve.
- * @param {number} dir Serve direction.
- * @param {number} [angle] Serve angle.
+ * @param {Side} first Side that serves first.
  */
-function beginMatch(dir, angle) {
+function beginMatch(first) {
   score = newScore();
-  lastLine = undefined; // keeps both screens picking the same lines online
-  hideBubble();
+  lastTaunt = undefined; // keeps both screens picking the same lines online
+  lastReply = undefined;
+  hideBubbles();
   updateScore();
   centrePaddles();
-  queueServe(dir, angle);
-  showOverlay('Love all');
+  queueServe(first, FIRST_SERVE_DELAY);
+  showOverlay(callScore(score));
 }
 
 /**
- * Announces a scored rally and queues the next serve.
+ * Announces a scored rally and hands the winner the next serve.
  * @param {Side} winner Side that won the rally.
- * @param {'point' | 'game' | 'match'} won What it won them.
+ * @param {'point' | 'match'} won What it won them.
  * @param {number} roll Trash talk roll, 0 to 1.
- * @param {number} [angle] Next serve angle.
  */
-function finishRally(winner, won, roll, angle) {
+function finishRally(winner, won, roll) {
   updateScore();
-  const games = `${score.games.left} \u2013 ${score.games.right}`;
-  // The ball travels toward the player who conceded the point.
-  queueServe(winner === 'left' ? 1 : -1, angle);
+  queueServe(winner, SERVE_DELAY);
   if (won === 'match') {
     phase = 'over';
-    showOverlay(`Game, set, match: ${names[winner]}! ${games}. ${isTouch ? 'Tap' : 'Press Space'} to play again`);
-  } else if (won === 'game') {
-    showOverlay(`Game ${names[winner]}! Games ${games}`);
+    showOverlay(`${names[winner]} wins! ${callScore(score)}. ${isTouch ? 'Tap' : 'Press Space'} to play again`);
   } else {
-    showOverlay(callScore(score, names));
+    showOverlay(callScore(score));
   }
   trashTalk(winner, won, roll);
+  events.push({ point: winner });
 }
 
 // --- Online play ---
@@ -378,12 +437,12 @@ function centrePaddles() {
 /** Stops play and shows the title screen. */
 function toTitle() {
   centrePaddles();
-  queueServe(1);
+  queueServe('left', 0);
   phase = 'idle';
   score = newScore();
   updateScore();
-  hideBubble();
-  networkEvents.length = 0;
+  hideBubbles();
+  events.length = 0;
   showHelp();
 }
 
@@ -407,15 +466,14 @@ function onMessage(message) {
       break;
     case 'start':
       rally = message.rally;
-      beginMatch(message.dir, message.angle);
+      beginMatch(message.server);
       break;
     case 'hit':
       Object.assign(ball, { x: message.x, y: message.y, dx: message.dx, dy: message.dy });
-      phase = 'playing'; // even if this tab was in the background for the serve
       ballPassed = false;
       waitTime = 0;
-      hideOverlay();
-      networkEvents.push({ hit: other });
+      beginRally(); // the first hit is the serve
+      events.push({ hit: other });
       break;
     case 'pass':
       ballPassed = true;
@@ -423,8 +481,7 @@ function onMessage(message) {
     case 'point':
       rally = message.rally;
       score = message.score;
-      finishRally(message.winner, message.won, message.roll, message.angle);
-      networkEvents.push({ point: message.winner });
+      finishRally(message.winner, message.won, message.roll);
       break;
   }
 }
@@ -435,13 +492,13 @@ function onMessage(message) {
  * @param {number} prevX Ball centre before this frame's move.
  * @param {number} prevY The same, vertically.
  * @param {number} dt Seconds.
- * @returns {{hit: Side} | null} Our own hit, if any.
  */
 function judgeOnline(prevX, prevY, dt) {
   const mine = online.side;
   if (hitPaddle(mine, prevX)) {
     send({ t: 'hit', rally, x: ball.x, y: ball.y, dx: ball.dx, dy: ball.dy });
-    return { hit: mine };
+    events.push({ hit: mine });
+    return;
   }
   const defender = ball.dx < 0 ? 'left' : 'right';
   const dir = defender === 'left' ? 1 : -1;
@@ -460,7 +517,6 @@ function judgeOnline(prevX, prevY, dt) {
     if (defender === mine) send({ t: 'miss', rally });
     phase = 'waiting'; // for the server to award the point
   }
-  return null;
 }
 
 // --- Physics ---
@@ -482,12 +538,15 @@ function clampPaddle(p) {
  */
 function movePaddle(side, up, down, dt) {
   const p = paddles[side];
+  const before = p.y;
   if (p.target !== null) {
     p.y = p.target - PADDLE.h / 2; // snap to the finger
   } else {
     p.y += (Number(down) - Number(up)) * PADDLE.speed * dt;
   }
   clampPaddle(p);
+  // Smoothed, because finger positions arrive in uneven steps.
+  if (dt > 0) p.speed += ((p.y - before) / dt - p.speed) * 0.4;
 }
 
 /**
@@ -528,7 +587,6 @@ function hitPaddle(side, prevX) {
 /**
  * Advances the simulation.
  * @param {number} dt Seconds.
- * @returns {{hit?: Side, point?: Side} | null} What happened, for animation.
  */
 function step(dt) {
   if (online.side) {
@@ -541,17 +599,17 @@ function step(dt) {
     far.y += (remoteY - far.y) * (1 - Math.exp(-dt * 20)); // glide between updates
     clampPaddle(far);
   } else {
-    if (editing || dialogOpen()) return null;
+    if (editing || dialogOpen()) return;
     movePaddle('left', keys.has('w') || held.leftUp, keys.has('s') || held.leftDown, dt);
     movePaddle('right', keys.has('ArrowUp') || held.rightUp, keys.has('ArrowDown') || held.rightDown, dt);
   }
 
-  if (phase === 'serving') {
+  if (phase === 'serving' && serveTimer > 0) {
     serveTimer -= dt;
-    if (serveTimer <= 0) serve();
-    return null;
+    if (serveTimer <= 0) promptServe();
   }
-  if (phase !== 'playing') return null;
+  if (phase === 'idle' || phase === 'serving' || phase === 'over') holdBall();
+  if (phase !== 'playing') return;
 
   const prevX = ball.x;
   const prevY = ball.y;
@@ -562,21 +620,65 @@ function step(dt) {
   if (ball.y - BALL.r < 0) {
     ball.y = BALL.r;
     ball.dy = Math.abs(ball.dy);
+    playSound('wall');
   } else if (ball.y + BALL.r > COURT.h) {
     ball.y = COURT.h - BALL.r;
     ball.dy = -Math.abs(ball.dy);
+    playSound('wall');
   }
 
-  if (online.side) return judgeOnline(prevX, prevY, dt);
+  if (online.side) {
+    judgeOnline(prevX, prevY, dt);
+    return;
+  }
   for (const side of SIDES) {
-    if (hitPaddle(side, prevX)) return { hit: side };
+    if (hitPaddle(side, prevX)) {
+      events.push({ hit: side });
+      return;
+    }
   }
   const loser = ball.x + BALL.r < 0 ? 'left' : ball.x - BALL.r > COURT.w ? 'right' : null;
-  if (!loser) return null;
+  if (!loser) return;
   const winner = opponent(loser);
   finishRally(winner, awardPoint(score, winner), Math.random());
-  return { point: winner };
 }
+
+// --- Splash screen ---
+
+/** Leaves the splash screen. Waiting for this means a guest is never dropped into a game unseen. */
+function enterGame() {
+  if (splash.hidden || splashButton.disabled) return;
+  splash.hidden = true;
+  setUpOnline({ onJoined, onMessage, onLeft });
+}
+splash.addEventListener('click', enterGame);
+
+// --- Sound ---
+
+/** Labels the sound button with the current choice. */
+function showSoundMode() {
+  const [label, meaning] = {
+    all: ['\u266b All', 'music and effects'],
+    fx: ['\u266b FX', 'effects only'],
+    off: ['\u266b Off', 'off'],
+  }[soundMode()];
+  soundButton.textContent = label;
+  soundButton.title = `Sound: ${meaning}. Click to change (M)`;
+  soundButton.setAttribute('aria-label', `Sound: ${meaning}`);
+}
+
+/** Moves to the next sound choice. */
+function changeSound() {
+  nextSoundMode();
+  showSoundMode();
+}
+
+soundButton.addEventListener('click', () => {
+  changeSound();
+  soundButton.blur(); // so Space serves instead of pressing it again
+});
+// Any of these may be the first gesture, or the one after a phone call silences us.
+for (const type of ['click', 'pointerup', 'keydown']) window.addEventListener(type, unlockSound);
 
 // --- Input: keyboard ---
 
@@ -588,10 +690,23 @@ function step(dt) {
 const keyName = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
 
 window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return; // a browser shortcut
+  if (!splash.hidden) {
+    e.preventDefault();
+    if (!e.repeat) enterGame();
+    return;
+  }
   if (editing || dialogOpen()) return; // typing, not playing
   if ([' ', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault();
-  if (e.key === ' ') start();
-  else keys.add(keyName(e));
+  if (e.key === ' ') {
+    if (e.repeat) return;
+    if (phase === 'serving') serve();
+    else start();
+  } else if (keyName(e) === 'm') {
+    if (!e.repeat) changeSound();
+  } else {
+    keys.add(keyName(e));
+  }
 });
 window.addEventListener('keyup', (e) => keys.delete(keyName(e)));
 window.addEventListener('blur', () => keys.clear());
@@ -643,6 +758,12 @@ courtEl.addEventListener('pointermove', (e) => {
 courtEl.addEventListener('pointerup', endDrag);
 courtEl.addEventListener('pointercancel', endDrag);
 
+// --- Input: serve button ---
+serveButton.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); // keep keyboard focus on the game
+  serve();
+});
+
 // --- Input: click a name to change it ---
 
 /**
@@ -654,6 +775,7 @@ function setName(side, name) {
   names[side] = name;
   document.getElementById(side === 'left' ? 'nameLeft' : 'nameRight').textContent = name;
   if (phase === 'idle') showHelp();
+  else if (phase === 'serving' && serveTimer <= 0) promptServe();
 }
 
 /**
@@ -711,6 +833,7 @@ document.body.classList.toggle('touch', isTouch);
 
 // --- Boot ---
 updateScore();
+showSoundMode();
 loadBanter();
 new Phaser.Game({
   type: Phaser.AUTO,

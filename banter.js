@@ -4,12 +4,18 @@
 import { load } from './vendor/js-yaml.mjs';
 
 /**
- * @typedef {'point' | 'game' | 'match'} Occasion
+ * @typedef {'point' | 'point_reply' | 'match' | 'match_reply'} Occasion
  * @typedef {Record<Occasion, string[]>} Banter
  */
 
 /** @type {Occasion[]} */
-const OCCASIONS = ['point', 'game', 'match'];
+const OCCASIONS = ['point', 'point_reply', 'match', 'match_reply'];
+
+/**
+ * Creates a set of empty lists.
+ * @returns {Banter} No lines for any occasion.
+ */
+export const noBanter = () => ({ point: [], point_reply: [], match: [], match_reply: [] });
 
 /**
  * Parses the trash talk file. Missing sections become empty lists.
@@ -19,7 +25,7 @@ const OCCASIONS = ['point', 'game', 'match'];
  */
 export function parseBanter(text) {
   const data = load(text) ?? {};
-  const banter = { point: [], game: [], match: [] };
+  const banter = noBanter();
   for (const occasion of OCCASIONS) {
     const lines = data[occasion] ?? [];
     if (!Array.isArray(lines)) throw new Error(`"${occasion}" must be a list of lines starting with "- "`);

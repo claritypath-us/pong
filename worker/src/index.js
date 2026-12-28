@@ -1,26 +1,21 @@
 /**
- * PONG rooms: one Durable Object per game code, holding two WebSockets.
+ * PICKLEPONG rooms: one Durable Object per game code, holding two WebSockets.
  *
  * Each browser judges only its own paddle and reports hits and misses. The room
- * relays them, and owns what both players must agree on: serves and the score.
+ * relays them, and owns what both players must agree on: who serves first, the
+ * score, and the random roll that picks the trash talk.
  */
 import { DurableObject } from 'cloudflare:workers';
 import { cleanMessage, parseCode } from '../../protocol.js';
-import { awardPoint, newScore, opponent } from '../../tennis.js';
+import { awardPoint, newScore, opponent } from '../../scoring.js';
 
 /** Messages one player may send per second; the game needs about 25. */
 const MAX_PER_SECOND = 80;
 
 /**
- * @typedef {import('../../tennis.js').Side} Side
- * @typedef {{phase: 'idle' | 'playing' | 'over', score: import('../../tennis.js').Score, rally: number}} RoomState
+ * @typedef {import('../../scoring.js').Side} Side
+ * @typedef {{phase: 'idle' | 'playing' | 'over', score: import('../../scoring.js').Score, rally: number}} RoomState
  */
-
-/**
- * Rolls the random parts of a rally, so both screens show the same thing.
- * @returns {{angle: number, roll: number}} Serve angle (up to 45 degrees) and trash talk roll.
- */
-const dice = () => ({ angle: (Math.random() * 0.5 - 0.25) * Math.PI, roll: Math.random() });
 
 /** One game between a host (left) and a guest (right). */
 export class Room extends DurableObject {
@@ -139,7 +134,7 @@ export class Room extends DurableObject {
     } else if (message.t === 'start') {
       if (phase === 'playing' || !this.player(other)) return;
       await this.update({ phase: 'playing', score: newScore(), rally: rally + 1 });
-      this.broadcast({ t: 'start', rally: rally + 1, dir: Math.random() < 0.5 ? 1 : -1, ...dice() });
+      this.broadcast({ t: 'start', rally: rally + 1, server: Math.random() < 0.5 ? 'left' : 'right' });
     } else if (phase === 'playing' && message.rally === rally) {
       if (message.t !== 'miss') {
         this.send(other, message);
@@ -147,7 +142,7 @@ export class Room extends DurableObject {
       }
       const won = awardPoint(score, other);
       await this.update({ phase: won === 'match' ? 'over' : 'playing', score, rally: rally + 1 });
-      this.broadcast({ t: 'point', winner: other, won, score, rally: rally + 1, ...dice() });
+      this.broadcast({ t: 'point', winner: other, won, score, rally: rally + 1, roll: Math.random() });
     }
   }
 
@@ -187,7 +182,7 @@ export default {
    */
   async fetch(request, env) {
     if (request.headers.get('Upgrade') !== 'websocket') {
-      return new Response('PONG rooms. Play at https://claritypath.us/pong/', { status: 426 });
+      return new Response('PICKLEPONG rooms. Play at https://claritypath.us/pong/', { status: 426 });
     }
     if (!env.ALLOWED_ORIGINS.split(',').includes(request.headers.get('Origin'))) {
       return new Response('Origin not allowed', { status: 403 });

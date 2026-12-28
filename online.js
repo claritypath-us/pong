@@ -4,7 +4,7 @@
  */
 import { newCode, parseCode } from './protocol.js';
 
-/** @typedef {import('./tennis.js').Side} Side */
+/** @typedef {import('./scoring.js').Side} Side */
 
 const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
 const SERVER = isLocal ? 'ws://127.0.0.1:8787' : 'wss://pong-rooms.info-claritypath.workers.dev';
@@ -186,7 +186,7 @@ export function setUpOnline({ onJoined, onMessage, onLeft }) {
     const label = shareButton.textContent;
     try {
       if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
-        await navigator.share({ title: 'PONG', text: 'Play me at PONG!', url });
+        await navigator.share({ title: 'PICKLEPONG', text: 'Play me at PICKLEPONG!', url });
       } else {
         await navigator.clipboard.writeText(url);
         shareButton.textContent = 'Link copied!';

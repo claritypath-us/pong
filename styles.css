@@ -21,12 +21,45 @@ header {
     flex: 0 0 auto;
 }
 
-h1 { font-size: 1rem; margin: 0; letter-spacing: 2px; }
+h1 { margin: 0; line-height: 0; }
+h1 img { height: 52px; width: auto; }
+
+/* Title screen, over everything until the first tap or key */
+#splash {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(12px, 5vh, 48px);
+    padding: 16px;
+    background: #000;
+    text-align: center;
+    cursor: pointer;
+}
+#splash[hidden] { display: none; }
+#splash img { width: min(92vw, 720px); height: auto; min-height: 0; flex: 0 1 auto; object-fit: contain; }
+#splash p { margin: 0; font-size: 1.1rem; }
+#splash .copyright { margin-top: 8px; font-size: 0.75rem; }
+#splashButton {
+    background: none;
+    border: 0;
+    color: inherit;
+    font: bold 1.25rem monospace;
+    min-height: 44px;
+    cursor: pointer;
+    animation: blink 1.2s steps(1) infinite;
+}
+#splashButton:disabled { animation: none; }
+@keyframes blink { 60% { color: transparent; } }
+@media (prefers-reduced-motion: reduce) { #splashButton { animation: none; } }
 
 .title { text-align: center; }
-.title button { margin-top: 4px; }
+.title .buttons { display: flex; gap: 6px; justify-content: center; margin-top: 4px; }
 
-button#onlineButton, dialog button, dialog input {
+button#onlineButton, button#soundButton, dialog button, dialog input {
     background: #000;
     border: 1px solid #fff;
     color: #fff;
@@ -34,7 +67,7 @@ button#onlineButton, dialog button, dialog input {
     min-height: 44px;
     padding: 4px 12px;
 }
-button#onlineButton { font-size: 0.8rem; min-height: 28px; }
+button#onlineButton, button#soundButton { font-size: 0.8rem; min-height: 28px; cursor: pointer; }
 dialog button { cursor: pointer; }
 dialog button:hover { background: #333; }
 #createGame, #shareLink { background: #fff; color: #000; font-weight: bold; width: 100%; }
@@ -58,7 +91,7 @@ dialog .row input { flex: 1; min-width: 0; text-transform: uppercase; }
 .online-left .pad-group:last-child, .online-right .pad-group:first-child { visibility: hidden; }
 .online-left #nameRight, .online-right #nameLeft { border-color: transparent; pointer-events: none; }
 
-/* Scoreboard: name, games won (boxed), points in the current game */
+/* Scoreboard: name and score */
 .player { display: flex; align-items: center; gap: 8px; }
 .player.right { flex-direction: row-reverse; }
 .name {
@@ -87,12 +120,12 @@ dialog .row input { flex: 1; min-width: 0; text-transform: uppercase; }
 @media (max-width: 600px) {
     .player { flex-wrap: wrap; }
     .name { min-height: 44px; }
-    button#onlineButton { min-height: 44px; }
+    .title .buttons { flex-direction: column; }
+    button#onlineButton, button#soundButton { min-height: 44px; }
     .name-input { height: 44px; }
     .player::after { content: ""; order: 1; flex-basis: 100%; }
-    .player .games, .player .points { order: 2; }
+    .player .points { order: 2; }
 }
-.games { border: 1px solid #fff; padding: 1px 7px; }
 .points { background: #fff; color: #000; font-size: 1.25rem; font-weight: bold; min-width: 2.2em; text-align: center; }
 
 .sr-only {
@@ -133,13 +166,13 @@ footer a { color: inherit; }
     border-radius: 6px;
 }
 
-/* Speech bubble beside the child who won the point */
-#bubble {
+/* Speech bubble beside each child */
+.bubble {
     position: absolute;
-    left: 13.5%;
+    left: 16%;
     transform: translateY(-50%);
     width: max-content;
-    max-width: 42%;
+    max-width: 32%;
     padding: 8px 12px;
     background: #fff;
     color: #000;
@@ -147,8 +180,8 @@ footer a { color: inherit; }
     font-weight: bold;
     overflow-wrap: anywhere;
 }
-#bubble.right { left: auto; right: 13.5%; }
-#bubble::before {
+.bubble.right { left: auto; right: 16%; }
+.bubble::before {
     content: "";
     position: absolute;
     top: calc(50% - 7px);
@@ -157,9 +190,31 @@ footer a { color: inherit; }
     border-left-width: 0;
     border-right: 10px solid #fff;
 }
-#bubble.right::before { left: auto; right: -10px; transform: scaleX(-1); }
+.bubble.right::before { left: auto; right: -10px; transform: scaleX(-1); }
 
-#bubble.hidden,
+@media (max-width: 600px) { .bubble { font-size: 0.75rem; padding: 6px 8px; } }
+
+/* On the server's half of the court */
+#serveButton {
+    position: absolute;
+    bottom: 4%;
+    left: 28%;
+    transform: translateX(-50%);
+    min-width: 88px;
+    min-height: 44px;
+    background: #fff;
+    border: 0;
+    border-radius: 6px;
+    color: #000;
+    font: bold 1rem monospace;
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: none;
+}
+#serveButton.right { left: 72%; }
+
+.bubble.hidden,
+#serveButton.hidden,
 #overlay.hidden { display: none; }
 
 #touchControls {

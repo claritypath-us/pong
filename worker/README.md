@@ -1,9 +1,9 @@
-# PONG rooms
+# PICKLEPONG rooms
 
 The Cloudflare Worker `pong-rooms`. It pairs two players by game code, relays
-their paddles and hits, and owns the serve and the score. Each code is one
+their paddles and hits, and owns the score and who serves first. Each code is one
 Durable Object. It is plain JavaScript, like the other ClarityPath Workers, so
-it can share `tennis.js` and `protocol.js` with the game.
+it can share `scoring.js` and `protocol.js` with the game.
 
 Each browser judges only its own paddle, so your own hits never lag. That means
 a player who edits the code could cheat; fine between friends.
@@ -31,5 +31,5 @@ wrangler deploy --dry-run
 wrangler deploy
 ```
 
-Pushing `main` updates the game but not this Worker. After changing `tennis.js`,
+Pushing `main` updates the game but not this Worker. After changing `scoring.js`,
 `protocol.js` or anything here, deploy the Worker too, or the two will disagree.

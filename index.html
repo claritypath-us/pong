@@ -3,33 +3,45 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>PONG</title>
+    <title>PICKLEPONG</title>
+    <link rel="icon" href="assets/icon.png">
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+    <div id="splash">
+        <img src="assets/logo.png" alt="PICKLEPONG" width="780" height="300">
+        <button id="splashButton" type="button" disabled>Loading&hellip;</button>
+        <div>
+            <p>A Claritypath.us product.</p>
+            <p class="copyright">&copy; Vish Ganapathy</p>
+        </div>
+    </div>
     <header>
         <div class="player">
             <button class="name" id="nameLeft" type="button" title="Click to change name">GIRL</button>
             <input class="name-input" id="inputLeft" type="text" maxlength="10" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Left player name" hidden>
-            <span class="games" title="Games"><span class="sr-only">Games </span><span id="gamesLeft">0</span></span>
             <span class="points" id="pointsLeft">0</span>
         </div>
         <div class="title">
-            <h1>PONG</h1>
-            <button id="onlineButton" type="button">Play online</button>
+            <h1><img src="assets/logo.png" alt="PICKLEPONG" width="780" height="300"></h1>
+            <div class="buttons">
+                <button id="onlineButton" type="button">Play online</button>
+                <button id="soundButton" type="button"></button>
+            </div>
         </div>
         <div class="player right">
             <button class="name" id="nameRight" type="button" title="Click to change name">BOY</button>
             <input class="name-input" id="inputRight" type="text" maxlength="10" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Right player name" hidden>
-            <span class="games" title="Games"><span class="sr-only">Games </span><span id="gamesRight">0</span></span>
             <span class="points" id="pointsRight">0</span>
         </div>
     </header>
     <main id="stage">
-        <div id="court" role="img" aria-label="Pong tennis court"></div>
+        <div id="court" role="img" aria-label="Picklepong court"></div>
         <div id="hud">
             <div id="overlay" role="status">Loading&hellip;</div>
-            <div id="bubble" class="hidden" role="status"></div>
+            <div id="bubbleLeft" class="bubble hidden" role="status"></div>
+            <div id="bubbleRight" class="bubble right hidden" role="status"></div>
+            <button id="serveButton" class="hidden" type="button" tabindex="-1">SERVE</button>
         </div>
         <div id="touchControls" aria-hidden="true">
             <div class="pad-group">
