@@ -1,0 +1,12 @@
+{
+  "name": "pong",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sprites": "node tools/build-sprites.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "pngjs": "^7.0.0"
+  }
+}

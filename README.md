@@ -1,6 +1,8 @@
-# Pong
+# PONG
 
-A mobile-friendly single-page Pong game: plain HTML + CSS + canvas JS, no build step.
+A mobile-friendly, black-and-white Pong with tennis scoring. A girl with
+pigtails plays the left paddle, a boy in shorts the right. Built with
+[Phaser](https://phaser.io) and Liberated Pixel Cup (LPC) art. No build step.
 
 ## Run
 
@@ -8,11 +10,24 @@ Serve the folder and open it on your phone (or desktop):
 
     python3 -m http.server 8000 --directory .
 
-Then browse to `http://<host>:8000/`.
+Then browse to `http://<host>:8000/`. Opening `index.html` directly will not
+work: browsers block modules and images loaded from `file://`.
 
 ## Controls
 
 - Touch: drag on the left/right half of the court to move that paddle, or use the on-screen buttons.
-- Keyboard: `W`/`S` for the left paddle, `Up`/`Down` for the right, `Space` to start.
+- Keyboard: `W`/`S` for the girl, `Up`/`Down` for the boy, `Space` to start.
 
-First to 7 points wins.
+## Scoring
+
+Points go 0, 15, 30, 40, game, with deuce and advantage. First to 3 games, two
+clear, wins the set; change `GAMES_TO_WIN` in `tennis.js` for longer matches.
+The scoreboard shows games in the outlined box and points in the white one.
+
+## Development
+
+- `script.js`: Phaser scene, physics and input. `tennis.js`: scoring rules.
+- `npm test`: scoring tests.
+- `npm install && npm run sprites`: rebuild `assets/` from `tools/lpc-layers/`.
+
+Art licences and authors are in [CREDITS.md](CREDITS.md).

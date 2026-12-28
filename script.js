@@ -1,24 +1,40 @@
-'use strict';
+/**
+ * PONG: Phaser scene, input and scoreboard. Scoring rules live in tennis.js.
+ */
+import { awardPoint, callScore, newScore, opponent, pointLabel } from './tennis.js';
+
+/** @typedef {import('./tennis.js').Side} Side */
+
+const Phaser = window.Phaser;
+
+// --- Logical court (Phaser scales it to fit the screen) ---
+const COURT = { w: 800, h: 600 };
+const PADDLE = { w: 12, h: 100, margin: 72, speed: 480 }; // px/sec; margin leaves room for the child
+const BALL = { r: 8, speed: 340, maxSpeed: 700, spin: 0.35 };
+const PIXEL = 2; // screen size of one art pixel
+const SERVE_DELAY = 1300; // ms between points, long enough to read the call
+const NAMES = { left: 'Girl', right: 'Boy' };
+/** @type {Side[]} */
+const SIDES = ['left', 'right'];
+
+// Child placement relative to the paddle, and LPC walk-sheet layout (9 frames per row).
+const CHILD = { x: 42, dy: -16, moveThreshold: 0.5 };
+const ROW = { left: 9, front: 18, right: 27 };
 
 // --- DOM ---
-const canvas = document.getElementById('pongCanvas');
-const ctx = canvas.getContext('2d');
-const scoreEl = document.getElementById('score');
+const courtEl = document.getElementById('court');
 const overlay = document.getElementById('overlay');
 const touchControls = document.getElementById('touchControls');
-
-// --- Logical court (rendering is scaled to fit the screen) ---
-const COURT = { w: 800, h: 600 };
-const PADDLE = { w: 12, h: 100, margin: 16, speed: 480 }; // px/sec
-const BALL = { r: 8, speed: 340, maxSpeed: 700, spin: 0.35 };
-const WIN_SCORE = 7;
+const isTouch = window.matchMedia('(pointer: coarse)').matches;
 
 // --- State ---
-let scale = 1;
-let phase = 'idle'; // idle | playing | over
-const score = { left: 0, right: 0 };
+/** @type {'loading' | 'idle' | 'serving' | 'playing' | 'over'} */
+let phase = 'loading';
+let score = newScore();
+let serveDir = 1;
+let serveTimer = 0;
 const paddles = {
-  left:  { y: (COURT.h - PADDLE.h) / 2, target: null },
+  left: { y: (COURT.h - PADDLE.h) / 2, target: null },
   right: { y: (COURT.h - PADDLE.h) / 2, target: null },
 };
 const ball = { x: COURT.w / 2, y: COURT.h / 2, dx: 0, dy: 0 };
@@ -26,234 +42,379 @@ const keys = new Set();
 const held = { leftUp: false, leftDown: false, rightUp: false, rightDown: false };
 const drags = new Map(); // pointerId -> paddle side
 
-// --- Sizing: fit the stage, crisp on high-DPI ---
-function resize() {
-  const stage = document.getElementById('stage');
-  const dpr = window.devicePixelRatio || 1;
-  const availW = stage.clientWidth;
-  const availH = stage.clientHeight;
-  scale = Math.min(availW / COURT.w, availH / COURT.h);
-  const cssW = Math.max(1, Math.floor(COURT.w * scale));
-  const cssH = Math.max(1, Math.floor(COURT.h * scale));
-  canvas.style.width = cssW + 'px';
-  canvas.style.height = cssH + 'px';
-  canvas.width = Math.floor(cssW * dpr);
-  canvas.height = Math.floor(cssH * dpr);
-  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
-}
-window.addEventListener('resize', resize);
-window.addEventListener('orientationchange', resize);
+/** Draws the court, paddles, ball and children, and runs the game loop. */
+class CourtScene extends Phaser.Scene {
+  /** Queues the baked LPC art. */
+  preload() {
+    for (const name of ['court', 'ball', 'paddle']) this.load.image(name, `assets/${name}.png`);
+    for (const name of ['girl', 'boy']) {
+      this.load.spritesheet(name, `assets/${name}.png`, { frameWidth: 64, frameHeight: 64 });
+    }
+  }
 
-// --- Game flow ---
-function serve(dir) {
-  ball.x = COURT.w / 2;
-  ball.y = COURT.h / 2;
-  const angle = (Math.random() * 0.5 - 0.25) * Math.PI; // -45deg..45deg
-  ball.dx = Math.cos(angle) * BALL.speed * dir;
-  ball.dy = Math.sin(angle) * BALL.speed;
+  /** Creates sprites and animations, then opens the title screen. */
+  create() {
+    this.add.image(0, 0, 'court').setOrigin(0).setScale(PIXEL);
+    for (const name of ['girl', 'boy']) {
+      const row = name === 'girl' ? ROW.right : ROW.left;
+      this.anims.create({
+        key: `${name}-walk`,
+        frames: this.anims.generateFrameNumbers(name, { start: row + 1, end: row + 8 }),
+        frameRate: 14,
+        repeat: -1,
+      });
+    }
+    this.kids = {
+      left: this.add.sprite(CHILD.x, 0, 'girl', ROW.right).setScale(PIXEL),
+      right: this.add.sprite(COURT.w - CHILD.x, 0, 'boy', ROW.left).setScale(PIXEL),
+    };
+    this.paddleSprites = {
+      left: this.add.image(PADDLE.margin, 0, 'paddle').setOrigin(0).setScale(PIXEL),
+      right: this.add.image(COURT.w - PADDLE.margin - PADDLE.w, 0, 'paddle').setOrigin(0).setScale(PIXEL),
+    };
+    this.ballSprite = this.add.image(ball.x, ball.y, 'ball').setScale(PIXEL);
+    this.lastY = { left: paddles.left.y, right: paddles.right.y };
+    /** Sideways lunge and jump height per child, driven by tweens. */
+    this.pose = { left: { lunge: 0, hop: 0 }, right: { lunge: 0, hop: 0 } };
+
+    phase = 'idle';
+    showOverlay(isTouch
+      ? 'Drag left/right half to move that paddle. Tap to start.'
+      : 'W/S = girl, \u2191/\u2193 = boy. Space to start.');
+  }
+
+  /**
+   * Advances the game by one frame.
+   * @param {number} _time Clock, unused.
+   * @param {number} delta Milliseconds since the last frame.
+   */
+  update(_time, delta) {
+    const ms = Math.min(delta, 1000 / 30);
+    const event = step(ms / 1000);
+    if (event?.hit) this.swing(event.hit);
+    if (event?.point) this.celebrate(event.point);
+
+    for (const side of SIDES) this.drawSide(side);
+    this.ballSprite.setPosition(ball.x, ball.y);
+    this.ballSprite.rotation += ball.dx * ms * 0.00002;
+  }
+
+  /**
+   * Positions one paddle and picks the child's frame.
+   * @param {Side} side Side to draw.
+   */
+  drawSide(side) {
+    const name = side === 'left' ? 'girl' : 'boy';
+    const forward = side === 'left' ? 1 : -1;
+    const child = this.kids[side];
+    const pose = this.pose[side];
+    const y = paddles[side].y;
+    const moving = Math.abs(y - this.lastY[side]) > CHILD.moveThreshold;
+    this.lastY[side] = y;
+
+    this.paddleSprites[side].y = y;
+    child.x = (side === 'left' ? CHILD.x : COURT.w - CHILD.x) + pose.lunge * forward;
+    child.y = y + PADDLE.h / 2 + CHILD.dy - pose.hop;
+
+    if (moving) {
+      child.play(`${name}-walk`, true);
+    } else {
+      child.stop();
+      // Face the player between matches, the opponent during one.
+      const resting = phase === 'idle' || phase === 'over';
+      child.setFrame(resting ? ROW.front : side === 'left' ? ROW.right : ROW.left);
+    }
+  }
+
+  /**
+   * Lunges a child into the paddle on contact.
+   * @param {Side} side Side that hit the ball.
+   */
+  swing(side) {
+    const pose = this.pose[side];
+    this.tweens.killTweensOf(pose);
+    pose.hop = 0;
+    pose.lunge = 0;
+    this.tweens.add({ targets: pose, lunge: 10, duration: 70, yoyo: true });
+  }
+
+  /**
+   * Makes a child jump for joy.
+   * @param {Side} side Side that won the point.
+   */
+  celebrate(side) {
+    const pose = this.pose[side];
+    this.tweens.killTweensOf(pose);
+    pose.lunge = 0;
+    pose.hop = 0;
+    this.tweens.add({
+      targets: pose,
+      hop: 18,
+      duration: 150,
+      ease: 'Quad.easeOut',
+      yoyo: true,
+      repeat: phase === 'over' ? 7 : 1,
+    });
+  }
 }
 
-function resetMatch(firstDir) {
-  score.left = 0;
-  score.right = 0;
-  updateScore();
-  paddles.left.y = (COURT.h - PADDLE.h) / 2;
-  paddles.right.y = (COURT.h - PADDLE.h) / 2;
-  serve(firstDir || (Math.random() < 0.5 ? 1 : -1));
-}
+// --- Scoreboard and messages ---
 
+/** Writes the current score into the header. */
 function updateScore() {
-  scoreEl.textContent = score.left + ' \u2013 ' + score.right;
+  for (const side of SIDES) {
+    const suffix = side === 'left' ? 'Left' : 'Right';
+    document.getElementById(`points${suffix}`).textContent = pointLabel(score, side);
+    document.getElementById(`games${suffix}`).textContent = String(score.games[side]);
+  }
 }
 
+/**
+ * Shows a message over the court.
+ * @param {string} text Message.
+ */
 function showOverlay(text) {
   overlay.textContent = text;
   overlay.classList.remove('hidden');
 }
 
+/** Hides the message. */
 function hideOverlay() {
   overlay.classList.add('hidden');
 }
 
-function start() {
-  if (phase === 'over' || phase === 'idle') {
-    resetMatch();
-    phase = 'playing';
-    hideOverlay();
-  }
+// --- Game flow ---
+
+/**
+ * Centres the ball and queues the next serve.
+ * @param {number} dir 1 to serve right, -1 to serve left.
+ */
+function queueServe(dir) {
+  ball.x = COURT.w / 2;
+  ball.y = COURT.h / 2;
+  ball.dx = 0;
+  ball.dy = 0;
+  serveDir = dir;
+  serveTimer = SERVE_DELAY / 1000;
+  phase = 'serving';
 }
 
-function point(winner) {
-  score[winner] += 1;
+/** Launches the ball at up to 45 degrees. */
+function serve() {
+  const angle = (Math.random() * 0.5 - 0.25) * Math.PI;
+  ball.dx = Math.cos(angle) * BALL.speed * serveDir;
+  ball.dy = Math.sin(angle) * BALL.speed;
+  phase = 'playing';
+  hideOverlay();
+}
+
+/** Starts a match from the title or game-over screen. */
+function start() {
+  if (phase !== 'idle' && phase !== 'over') return;
+  score = newScore();
   updateScore();
-  if (score[winner] >= WIN_SCORE) {
+  for (const side of SIDES) paddles[side].y = (COURT.h - PADDLE.h) / 2;
+  queueServe(Math.random() < 0.5 ? 1 : -1);
+  showOverlay('Love all');
+}
+
+/**
+ * Scores a rally and announces the result.
+ * @param {Side} winner Side that won the rally.
+ */
+function point(winner) {
+  const won = awardPoint(score, winner);
+  updateScore();
+  const games = `${score.games.left} \u2013 ${score.games.right}`;
+  // The ball travels toward the player who conceded the point.
+  queueServe(winner === 'left' ? 1 : -1);
+  if (won === 'match') {
     phase = 'over';
-    showOverlay((winner === 'left' ? 'Left' : 'Right') + ' wins! Tap to play again');
+    showOverlay(`Game, set, match: ${NAMES[winner]}! ${games}. ${isTouch ? 'Tap' : 'Press Space'} to play again`);
+  } else if (won === 'game') {
+    showOverlay(`Game ${NAMES[winner]}! Games ${games}`);
   } else {
-    // Ball travels toward the player who conceded the point.
-    serve(winner === 'left' ? 1 : -1);
+    showOverlay(callScore(score, NAMES));
   }
 }
 
 // --- Physics ---
+
+/**
+ * Keeps a paddle inside the court.
+ * @param {{y: number}} p Paddle.
+ */
 function clampPaddle(p) {
-  const target = Math.max(0, Math.min(COURT.h - PADDLE.h, p.y));
-  p.y = target;
+  p.y = Math.max(0, Math.min(COURT.h - PADDLE.h, p.y));
 }
 
-function hitPaddle(side) {
+/**
+ * Moves a paddle from touch, buttons or keys.
+ * @param {Side} side Paddle to move.
+ * @param {boolean} up Up is held.
+ * @param {boolean} down Down is held.
+ * @param {number} dt Seconds.
+ */
+function movePaddle(side, up, down, dt) {
   const p = paddles[side];
+  if (p.target !== null) {
+    p.y = p.target - PADDLE.h / 2; // snap to the finger
+  } else {
+    p.y += (Number(down) - Number(up)) * PADDLE.speed * dt;
+  }
+  clampPaddle(p);
+}
+
+/**
+ * Bounces the ball if it crossed the front of a paddle this frame.
+ * @param {Side} side Paddle to test.
+ * @param {number} prevX Ball centre before this frame's move.
+ * @returns {boolean} True on a hit.
+ */
+function hitPaddle(side, prevX) {
+  const p = paddles[side];
+  const dir = side === 'left' ? 1 : -1;
   const edgeX = side === 'left' ? PADDLE.margin + PADDLE.w : COURT.w - PADDLE.margin - PADDLE.w;
-  const withinX = side === 'left'
-    ? ball.x - BALL.r <= edgeX && ball.dx < 0
-    : ball.x + BALL.r >= edgeX && ball.dx > 0;
-  if (!withinX) return false;
+  const contactX = edgeX + dir * BALL.r;
+  if (ball.dx * dir >= 0) return false;
+  // Only a crossing counts: there is now room behind the paddle, and a ball there is already past.
+  if ((prevX - contactX) * dir < 0 || (ball.x - contactX) * dir > 0) return false;
   // Extend the paddle span by the ball radius so glancing hits count.
   if (ball.y < p.y - BALL.r || ball.y > p.y + PADDLE.h + BALL.r) return false;
 
   const speed = Math.min(Math.hypot(ball.dx, ball.dy) * 1.04, BALL.maxSpeed);
-  const rel = ((ball.y - (p.y + PADDLE.h / 2)) / (PADDLE.h / 2)); // -1..1
-  const angle = rel * (Math.PI / 4) * BALL.spin * 2; // up to ~45deg at the edges
-  const dir = side === 'left' ? 1 : -1;
+  const rel = (ball.y - (p.y + PADDLE.h / 2)) / (PADDLE.h / 2); // -1..1
+  const angle = rel * (Math.PI / 4) * BALL.spin * 2;
   ball.dx = Math.cos(angle) * speed * dir;
   ball.dy = Math.sin(angle) * speed;
-  // Push the ball out of the paddle so it can't re-trigger.
-  ball.x = side === 'left' ? edgeX + BALL.r : edgeX - BALL.r;
+  ball.x = contactX;
   return true;
 }
 
-function update(dt) {
-  // Keyboard / on-screen buttons
-  const move = (side, up, down) => {
-    const p = paddles[side];
-    if (p.target !== null) return; // touch drag wins
-    if (up) p.y -= PADDLE.speed * dt;
-    if (down) p.y += PADDLE.speed * dt;
-    clampPaddle(p);
-  };
-  move('left', keys.has('w') || held.leftUp, keys.has('s') || held.leftDown);
-  move('right', keys.has('ArrowUp') || held.rightUp, keys.has('ArrowDown') || held.rightDown);
-  // Drag targets snap the paddle to the finger.
-  for (const side of ['left', 'right']) {
-    const p = paddles[side];
-    if (p.target !== null) {
-      p.y = p.target - PADDLE.h / 2;
-      clampPaddle(p);
-    }
+/**
+ * Advances the simulation.
+ * @param {number} dt Seconds.
+ * @returns {{hit?: Side, point?: Side} | null} What happened, for animation.
+ */
+function step(dt) {
+  movePaddle('left', keys.has('w') || held.leftUp, keys.has('s') || held.leftDown, dt);
+  movePaddle('right', keys.has('ArrowUp') || held.rightUp, keys.has('ArrowDown') || held.rightDown, dt);
+
+  if (phase === 'serving') {
+    serveTimer -= dt;
+    if (serveTimer <= 0) serve();
+    return null;
   }
+  if (phase !== 'playing') return null;
 
-  if (phase !== 'playing') return;
-
+  const prevX = ball.x;
   ball.x += ball.dx * dt;
   ball.y += ball.dy * dt;
 
   // Walls: bounce and clamp back inside the court.
-  if (ball.y - BALL.r < 0) { ball.y = BALL.r; ball.dy = Math.abs(ball.dy); }
-  else if (ball.y + BALL.r > COURT.h) { ball.y = COURT.h - BALL.r; ball.dy = -Math.abs(ball.dy); }
-
-  hitPaddle('left');
-  hitPaddle('right');
-
-  if (ball.x + BALL.r < 0) point('right');
-  else if (ball.x - BALL.r > COURT.w) point('left');
-}
-
-// --- Rendering ---
-function draw() {
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, COURT.w, COURT.h);
-
-  // Center line
-  ctx.fillStyle = '#fff';
-  for (let y = 10; y < COURT.h; y += 40) {
-    ctx.fillRect(COURT.w / 2 - 2, y, 4, 20);
+  if (ball.y - BALL.r < 0) {
+    ball.y = BALL.r;
+    ball.dy = Math.abs(ball.dy);
+  } else if (ball.y + BALL.r > COURT.h) {
+    ball.y = COURT.h - BALL.r;
+    ball.dy = -Math.abs(ball.dy);
   }
 
-  // Paddles
-  ctx.fillRect(PADDLE.margin, paddles.left.y, PADDLE.w, PADDLE.h);
-  ctx.fillRect(COURT.w - PADDLE.margin - PADDLE.w, paddles.right.y, PADDLE.w, PADDLE.h);
-
-  // Ball
-  ctx.beginPath();
-  ctx.arc(ball.x, ball.y, BALL.r, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-let last = performance.now();
-function frame(now) {
-  const dt = Math.min((now - last) / 1000, 1 / 30);
-  last = now;
-  update(dt);
-  draw();
-  requestAnimationFrame(frame);
+  for (const side of SIDES) {
+    if (hitPaddle(side, prevX)) return { hit: side };
+  }
+  const loser = ball.x + BALL.r < 0 ? 'left' : ball.x - BALL.r > COURT.w ? 'right' : null;
+  if (!loser) return null;
+  const winner = opponent(loser);
+  point(winner);
+  return { point: winner };
 }
 
 // --- Input: keyboard ---
+
+/**
+ * Normalises letter case so Caps Lock does not matter.
+ * @param {KeyboardEvent} e Key event.
+ * @returns {string} Key name.
+ */
+const keyName = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
+
 window.addEventListener('keydown', (e) => {
   if ([' ', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault();
-  if (e.key === ' ') { start(); return; }
-  keys.add(e.key.length === 1 ? e.key.toLowerCase() : e.key);
+  if (e.key === ' ') start();
+  else keys.add(keyName(e));
 });
-window.addEventListener('keyup', (e) => {
-  keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key);
-});
+window.addEventListener('keyup', (e) => keys.delete(keyName(e)));
+window.addEventListener('blur', () => keys.clear());
 
 // --- Input: touch drag on each half of the court ---
-function sideFromEvent(e) {
-  const rect = canvas.getBoundingClientRect();
-  return (e.clientX - rect.left) < rect.width / 2 ? 'left' : 'right';
+
+/**
+ * Converts a pointer position to court coordinates.
+ * @param {PointerEvent} e Pointer event.
+ * @returns {{x: number, y: number}} Position in court units.
+ */
+function courtPosition(e) {
+  const rect = courtEl.querySelector('canvas').getBoundingClientRect();
+  return {
+    x: ((e.clientX - rect.left) / Math.max(rect.width, 1)) * COURT.w,
+    y: ((e.clientY - rect.top) / Math.max(rect.height, 1)) * COURT.h,
+  };
 }
-function targetFromEvent(e) {
-  const rect = canvas.getBoundingClientRect();
-  return (e.clientY - rect.top) / Math.max(rect.height, 1) * COURT.h;
-}
-canvas.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  start();
-  canvas.setPointerCapture(e.pointerId);
-  const side = sideFromEvent(e);
-  drags.set(e.pointerId, side);
-  paddles[side].target = targetFromEvent(e);
-});
-canvas.addEventListener('pointermove', (e) => {
-  const side = drags.get(e.pointerId);
-  if (side !== undefined) {
-    e.preventDefault();
-    paddles[side].target = targetFromEvent(e);
-  }
-});
+
+/**
+ * Releases a paddle when its finger lifts.
+ * @param {PointerEvent} e Pointer event.
+ */
 function endDrag(e) {
   const side = drags.get(e.pointerId);
-  if (side !== undefined) {
-    paddles[side].target = null;
-    drags.delete(e.pointerId);
-  }
+  if (side === undefined) return;
+  paddles[side].target = null;
+  drags.delete(e.pointerId);
 }
-canvas.addEventListener('pointerup', endDrag);
-canvas.addEventListener('pointercancel', endDrag);
+
+courtEl.addEventListener('pointerdown', (e) => {
+  if (phase === 'loading') return;
+  e.preventDefault();
+  start();
+  courtEl.setPointerCapture(e.pointerId);
+  const { x, y } = courtPosition(e);
+  const side = x < COURT.w / 2 ? 'left' : 'right';
+  drags.set(e.pointerId, side);
+  paddles[side].target = y;
+});
+courtEl.addEventListener('pointermove', (e) => {
+  const side = drags.get(e.pointerId);
+  if (side !== undefined) paddles[side].target = courtPosition(e).y;
+});
+courtEl.addEventListener('pointerup', endDrag);
+courtEl.addEventListener('pointercancel', endDrag);
 
 // --- Input: on-screen buttons (hold to move) ---
 touchControls.querySelectorAll('.pad-btn').forEach((btn) => {
   const key = btn.dataset.paddle + (btn.dataset.dir === '-1' ? 'Up' : 'Down');
-  const on = (e) => { e.preventDefault(); held[key] = true; };
-  const off = () => { held[key] = false; };
-  btn.addEventListener('pointerdown', on);
-  btn.addEventListener('pointerup', off);
-  btn.addEventListener('pointercancel', off);
-  btn.addEventListener('pointerleave', off);
+  const release = () => { held[key] = false; };
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    held[key] = true;
+  });
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) btn.addEventListener(type, release);
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
 });
-if (window.matchMedia('(pointer: coarse)').matches) {
-  touchControls.classList.add('active');
-}
+document.body.classList.toggle('touch', isTouch);
 
 // --- Boot ---
-resize();
-resetMatch();
-phase = 'idle';
-showOverlay(
-  window.matchMedia('(pointer: coarse)').matches
-    ? 'Drag left/right half to move that paddle. Tap to start.'
-    : 'W/S = left paddle, \u2191/\u2193 = right paddle. Space to start.'
-);
-requestAnimationFrame((t) => { last = t; requestAnimationFrame(frame); });
+updateScore();
+new Phaser.Game({
+  type: Phaser.AUTO,
+  parent: courtEl,
+  width: COURT.w,
+  height: COURT.h,
+  backgroundColor: '#000000',
+  pixelArt: true,
+  banner: false,
+  audio: { noAudio: true },
+  input: { keyboard: false, mouse: false, touch: false }, // handled above, shared with the buttons
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  scene: CourtScene,
+});

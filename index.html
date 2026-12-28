@@ -3,17 +3,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Pong</title>
+    <title>PONG</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
     <header>
+        <div class="player">
+            <span class="name">GIRL</span>
+            <span class="games" title="Games"><span class="sr-only">Games </span><span id="gamesLeft">0</span></span>
+            <span class="points" id="pointsLeft">0</span>
+        </div>
         <h1>PONG</h1>
-        <div id="score">0 &ndash; 0</div>
+        <div class="player right">
+            <span class="name">BOY</span>
+            <span class="games" title="Games"><span class="sr-only">Games </span><span id="gamesRight">0</span></span>
+            <span class="points" id="pointsRight">0</span>
+        </div>
     </header>
     <main id="stage">
-        <canvas id="pongCanvas" aria-label="Pong game board"></canvas>
-        <div id="overlay">Tap or press Space to start</div>
+        <div id="court" role="img" aria-label="Pong tennis court"></div>
+        <div id="overlay" role="status">Loading&hellip;</div>
         <div id="touchControls" aria-hidden="true">
             <div class="pad-group">
                 <button class="pad-btn" data-paddle="left" data-dir="-1" aria-label="Left paddle up">&#9650;</button>
@@ -25,6 +34,8 @@
             </div>
         </div>
     </main>
-    <script src="script.js"></script>
+    <footer>Art: <a href="CREDITS.md">LPC contributors</a></footer>
+    <script src="vendor/phaser.min.js"></script>
+    <script type="module" src="script.js"></script>
 </body>
 </html>
