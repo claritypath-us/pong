@@ -8,20 +8,28 @@
     <script type="importmap">
     {
         "imports": {
-            "./banter.js": "./banter.js?v=934abcec",
-            "./online.js": "./online.js?v=934abcec",
-            "./protocol.js": "./protocol.js?v=934abcec",
-            "./scoring.js": "./scoring.js?v=934abcec",
-            "./sound.js": "./sound.js?v=934abcec"
+            "./banter.js": "./banter.js?v=7df776e1",
+            "./online.js": "./online.js?v=7df776e1",
+            "./protocol.js": "./protocol.js?v=7df776e1",
+            "./scoring.js": "./scoring.js?v=7df776e1",
+            "./sound.js": "./sound.js?v=7df776e1"
         }
     }
     </script>
-    <link rel="icon" href="assets/icon.png?v=934abcec">
-    <link rel="stylesheet" href="styles.css?v=934abcec">
+    <link rel="icon" href="assets/icon.png?v=7df776e1">
+    <!-- Saved to a phone's home screen, the game gets its own icon and opens full screen. -->
+    <link rel="manifest" href="manifest.webmanifest?v=7df776e1">
+    <link rel="apple-touch-icon" href="assets/icon-180.png?v=7df776e1">
+    <meta name="apple-mobile-web-app-title" content="PICKLEPONG">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="theme-color" content="#000000">
+    <link rel="stylesheet" href="styles.css?v=7df776e1">
 </head>
 <body>
     <div id="splash">
-        <img src="assets/logo.png?v=934abcec" alt="PICKLEPONG" width="780" height="300">
+        <img src="assets/logo.png?v=7df776e1" alt="PICKLEPONG" width="780" height="300">
         <button id="splashButton" type="button" disabled>Loading&hellip;</button>
         <div>
             <p>A Claritypath.us product.</p>
@@ -30,12 +38,13 @@
     </div>
     <header>
         <div class="player">
+            <button class="kid" id="kidLeft" type="button"></button>
             <button class="name" id="nameLeft" type="button" title="Click to change name">GIRL</button>
             <input class="name-input" id="inputLeft" type="text" maxlength="10" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Left player name" hidden>
             <span class="points" id="pointsLeft">0</span>
         </div>
         <div class="title">
-            <h1><img src="assets/logo.png?v=934abcec" alt="PICKLEPONG" width="780" height="300"></h1>
+            <h1><img src="assets/logo.png?v=7df776e1" alt="PICKLEPONG" width="780" height="300"></h1>
             <div class="buttons">
                 <button id="onlineButton" type="button">Play online</button>
                 <button id="soundButton" type="button" title="Mute or unmute everything (M)">Sound on</button>
@@ -43,6 +52,7 @@
             </div>
         </div>
         <div class="player right">
+            <button class="kid" id="kidRight" type="button"></button>
             <button class="name" id="nameRight" type="button" title="Click to change name">BOY</button>
             <input class="name-input" id="inputRight" type="text" maxlength="10" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Right player name" hidden>
             <span class="points" id="pointsRight">0</span>
@@ -91,6 +101,6 @@
         <button id="closeOnline" type="button">Close</button>
     </dialog>
     <script src="vendor/phaser.min.js"></script>
-    <script type="module" src="script.js?v=934abcec"></script>
+    <script type="module" src="script.js?v=7df776e1"></script>
 </body>
 </html>

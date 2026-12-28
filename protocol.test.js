@@ -14,6 +14,8 @@ test('codes survive being typed badly', () => {
 test('keeps valid messages and drops extra fields', () => {
   assert.deepEqual(clean({ t: 'paddle', y: 10, evil: 1 }), { t: 'paddle', y: 10 });
   assert.deepEqual(clean({ t: 'name', name: '  A very long name ' }), { t: 'name', name: 'A very lon' });
+  for (const kid of ['girl', 'boy']) assert.deepEqual(clean({ t: 'name', name: 'A', kid }), { t: 'name', name: 'A', kid });
+  assert.deepEqual(clean({ t: 'name', name: 'A', kid: 'x.png' }), { t: 'name', name: 'A' });
   const hit = { t: 'hit', rally: 2, x: 92, y: 300, dx: 340, dy: -20 };
   assert.deepEqual(clean(hit), hit);
 });

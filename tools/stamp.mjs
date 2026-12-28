@@ -15,11 +15,11 @@ const ROOT = new URL('../', import.meta.url);
 const PAGE = new URL('index.html', ROOT);
 
 /**
- * Hashes every script, style and image the page loads, except vendor/.
+ * Hashes every script, style, image and manifest the page loads, except vendor/.
  * @returns {string} Eight hex digits.
  */
 export function currentVersion() {
-  const code = fs.readdirSync(ROOT).filter((f) => /\.(js|css)$/.test(f) && !f.endsWith('.test.js'));
+  const code = fs.readdirSync(ROOT).filter((f) => /\.(js|css|webmanifest)$/.test(f) && !f.endsWith('.test.js'));
   const art = fs.readdirSync(new URL('assets/', ROOT)).map((f) => `assets/${f}`);
   const hash = createHash('sha256');
   for (const file of [...code, ...art].sort()) hash.update(file).update(fs.readFileSync(new URL(file, ROOT)));

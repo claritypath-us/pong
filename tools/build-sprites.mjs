@@ -188,11 +188,12 @@ function pixels(name, rows) {
  * @param {string} name Output file name.
  * @param {[number, number, number, number]} box Left, top, width and height to cut.
  * @param {[number, number]} size Output width and height.
+ * @param {number} [margin] Black border on every side, as a share of the output size.
  */
-function logo(name, [left, top, w, h], [outW, outH]) {
+function logo(name, [left, top, w, h], [outW, outH], margin = 0) {
   const src = PNG.sync.read(fs.readFileSync(new URL('../brand/picklepong.png', import.meta.url)));
   const out = new PNG({ width: outW, height: outH });
-  const scale = Math.max(w / outW, h / outH);
+  const scale = Math.max(w / outW, h / outH) / (1 - 2 * margin);
   const padX = (outW * scale - w) / 2;
   const padY = (outH * scale - h) / 2;
   const SAMPLES = 4; // per axis, averaged for smooth edges
@@ -243,4 +244,7 @@ pixels('paddle', [
 ]);
 // Each box is x, y, width, height in brand/picklepong.png.
 logo('logo', [76, 80, 1560, 600], [780, 300]);
-logo('icon', [507, 82, 440, 350], [128, 128]);
+const EMBLEM = [507, 82, 440, 350];
+logo('icon', EMBLEM, [128, 128]);
+/** Home-screen icons. Phones round the corners off, so these leave a margin around the emblem. */
+for (const size of [180, 192, 512]) logo(`icon-${size}`, EMBLEM, [size, size], 0.13);

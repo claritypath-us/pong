@@ -88,9 +88,10 @@ dialog .row input { flex: 1; min-width: 0; text-transform: uppercase; }
 #gameCode { font-size: 2rem; font-weight: bold; letter-spacing: 6px; margin: 8px 0; user-select: all; }
 #onlineError { min-height: 1.2em; }
 
-/* Online, only your own buttons and name do anything */
+/* Online, only your own buttons, name and picture do anything */
 .online-left .pad-group:last-child, .online-right .pad-group:first-child { visibility: hidden; }
-.online-left #nameRight, .online-right #nameLeft { border-color: transparent; pointer-events: none; }
+.online-left #nameRight, .online-right #nameLeft,
+.online-left #kidRight, .online-right #kidLeft { border-color: transparent; pointer-events: none; }
 
 /* Scoreboard: name and score */
 .player { display: flex; align-items: center; gap: 8px; }
@@ -115,6 +116,18 @@ dialog .row input { flex: 1; min-width: 0; text-transform: uppercase; }
     padding: 0 4px;
     width: 11ch;
 }
+/* The child from the front, cut out of the sprite sheet set by script.js */
+.kid {
+    background: #000 no-repeat -11px -147px;
+    border: 1px dashed #888;
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    cursor: pointer;
+    image-rendering: pixelated;
+}
+.kid:hover, .kid:focus-visible { border: 1px solid #fff; }
 .name[hidden], .name-input[hidden] { display: none; }
 
 /* Phones: names get their own row so long ones fit */
@@ -125,7 +138,7 @@ dialog .row input { flex: 1; min-width: 0; text-transform: uppercase; }
     button#onlineButton, button#soundButton, button#musicButton { min-height: 44px; }
     .name-input { height: 44px; }
     .player::after { content: ""; order: 1; flex-basis: 100%; }
-    .player .points { order: 2; }
+    .player .kid, .player .points { order: 2; }
 }
 .points { background: #fff; color: #000; font-size: 1.25rem; font-weight: bold; min-width: 2.2em; text-align: center; }
 

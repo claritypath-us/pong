@@ -4,10 +4,12 @@
  */
 import { fillNames, noBanter, parseBanter, pickLine } from './banter.js';
 import { dialogOpen, online, send, sendPaddle, setUpOnline } from './online.js';
+import { KIDS } from './protocol.js';
 import { awardPoint, callScore, newScore, opponent, pointLabel } from './scoring.js';
 import { isOn, playSound, toggle, unlockSound } from './sound.js';
 
 /** @typedef {import('./scoring.js').Side} Side */
+/** @typedef {import('./protocol.js').Kid} Kid */
 
 const Phaser = window.Phaser;
 
@@ -45,7 +47,9 @@ const isTouch = window.matchMedia('(pointer: coarse)').matches;
 /** @type {'loading' | 'idle' | 'serving' | 'playing' | 'waiting' | 'over'} */
 let phase = 'loading';
 let score = newScore();
-/** Player names; click one on the scoreboard to change it. */
+/** Who plays each side; click the picture on the scoreboard to change it. @type {Record<Side, Kid>} */
+const kids = { left: 'girl', right: 'boy' };
+/** Player names as chosen; click one on the scoreboard to change it. Show them with nameOf. */
 const names = { left: 'GIRL', right: 'BOY' };
 /** True while a name is being typed; the rally waits. */
 let editing = false;
@@ -80,7 +84,7 @@ class CourtScene extends Phaser.Scene {
   /** Queues the baked LPC art. */
   preload() {
     for (const name of ['court', 'ball', 'paddle']) this.load.image(name, `assets/${name}.png${VERSION}`);
-    for (const name of ['girl', 'boy']) {
+    for (const name of KIDS) {
       this.load.spritesheet(name, `assets/${name}.png${VERSION}`, { frameWidth: 64, frameHeight: 64 });
     }
   }
@@ -88,18 +92,20 @@ class CourtScene extends Phaser.Scene {
   /** Creates sprites and animations, then opens the title screen. */
   create() {
     this.add.image(0, 0, 'court').setOrigin(0).setScale(PIXEL);
-    for (const name of ['girl', 'boy']) {
-      const row = name === 'girl' ? ROW.right : ROW.left;
-      this.anims.create({
-        key: `${name}-walk`,
-        frames: this.anims.generateFrameNumbers(name, { start: row + 1, end: row + 8 }),
-        frameRate: 14,
-        repeat: -1,
-      });
+    for (const name of KIDS) {
+      for (const side of SIDES) {
+        const row = side === 'left' ? ROW.right : ROW.left; // facing the net
+        this.anims.create({
+          key: `${name}-walk-${side}`,
+          frames: this.anims.generateFrameNumbers(name, { start: row + 1, end: row + 8 }),
+          frameRate: 14,
+          repeat: -1,
+        });
+      }
     }
-    this.kids = {
-      left: this.add.sprite(CHILD.x, 0, 'girl', ROW.right).setScale(PIXEL),
-      right: this.add.sprite(COURT.w - CHILD.x, 0, 'boy', ROW.left).setScale(PIXEL),
+    this.kidSprites = {
+      left: this.add.sprite(CHILD.x, 0, kids.left, ROW.right).setScale(PIXEL),
+      right: this.add.sprite(COURT.w - CHILD.x, 0, kids.right, ROW.left).setScale(PIXEL),
     };
     this.paddleSprites = {
       left: this.add.image(PADDLE.margin, 0, 'paddle').setOrigin(0).setScale(PIXEL),
@@ -147,9 +153,8 @@ class CourtScene extends Phaser.Scene {
    * @param {Side} side Side to draw.
    */
   drawSide(side) {
-    const name = side === 'left' ? 'girl' : 'boy';
     const forward = side === 'left' ? 1 : -1;
-    const child = this.kids[side];
+    const child = this.kidSprites[side];
     const pose = this.pose[side];
     const y = paddles[side].y;
     const moving = Math.abs(y - this.lastY[side]) > CHILD.moveThreshold;
@@ -160,12 +165,12 @@ class CourtScene extends Phaser.Scene {
     child.y = y + PADDLE.h / 2 + CHILD.dy - pose.hop;
 
     if (moving) {
-      child.play(`${name}-walk`, true);
+      child.play(`${kids[side]}-walk-${side}`, true);
     } else {
       child.stop();
       // Face the player between matches, the opponent during one.
       const resting = phase === 'idle' || phase === 'over';
-      child.setFrame(resting ? ROW.front : side === 'left' ? ROW.right : ROW.left);
+      child.setTexture(kids[side], resting ? ROW.front : side === 'left' ? ROW.right : ROW.left);
     }
   }
 
@@ -231,13 +236,13 @@ function showHelp() {
     const go = isTouch ? 'Tap' : 'Press Space';
     const how = isTouch ? 'Drag' : 'Use W/S or \u2191/\u2193';
     showOverlay(online.peerHere
-      ? `Playing ${names[opponent(online.side)]}. ${how} to move. ${go} to start.`
+      ? `Playing ${nameOf(opponent(online.side))}. ${how} to move. ${go} to start.`
       : `Waiting for the other player. Game code: ${online.code}`);
     return;
   }
   showOverlay(isTouch
-    ? 'Drag left/right half to move that paddle. Tap to start.'
-    : `W/S = ${names.left}, \u2191/\u2193 = ${names.right}. Space to start.`);
+    ? 'Drag left/right half to move that paddle. Tap a picture up top to switch girl/boy. Tap here to start.'
+    : `W/S = ${nameOf('left')}, \u2191/\u2193 = ${nameOf('right')}. Click a picture up top to switch girl/boy. Space to start.`);
 }
 
 /** Lays the message layer exactly over the scaled court. */
@@ -276,9 +281,9 @@ function trashTalk(winner, won, roll) {
   const taunt = lastTaunt;
   const reply = lastReply;
   hideBubbles();
-  if (taunt !== undefined) say(winner, fillNames(taunt, names[winner], names[loser]));
+  if (taunt !== undefined) say(winner, fillNames(taunt, nameOf(winner), nameOf(loser)));
   if (reply !== undefined) {
-    replyTimer = setTimeout(() => say(loser, fillNames(reply, names[winner], names[loser])), REPLY_DELAY);
+    replyTimer = setTimeout(() => say(loser, fillNames(reply, nameOf(winner), nameOf(loser))), REPLY_DELAY);
   }
 }
 
@@ -344,7 +349,7 @@ function canServe() {
 /** Asks for the serve, on the call and with the button. */
 function promptServe() {
   const mine = canServe();
-  const who = online.side && mine ? 'Your serve' : `${names[server]} to serve`;
+  const who = online.side && mine ? 'Your serve' : `${nameOf(server)} to serve`;
   const how = isTouch ? 'tap SERVE' : 'press Space';
   showOverlay(`${callScore(score)}. ${who}${mine ? `: ${how}` : ''}`);
   serveButton.classList.toggle('right', server === 'right');
@@ -405,7 +410,7 @@ function finishRally(winner, won, roll) {
   queueServe(winner, SERVE_DELAY);
   if (won === 'match') {
     phase = 'over';
-    showOverlay(`${names[winner]} wins! ${callScore(score)}. ${isTouch ? 'Tap' : 'Press Space'} to play again`);
+    showOverlay(`${nameOf(winner)} wins! ${callScore(score)}. ${isTouch ? 'Tap' : 'Press Space'} to play again`);
   } else {
     showOverlay(callScore(score));
   }
@@ -415,10 +420,15 @@ function finishRally(winner, won, roll) {
 
 // --- Online play ---
 
+/** Tells the other browser our name and whether we are a girl or a boy. */
+function introduce() {
+  send({ t: 'name', name: names[online.side], kid: kids[online.side] });
+}
+
 /** Enters a room: back to the title screen, with our name on its way. */
 function onJoined() {
   toTitle();
-  send({ t: 'name', name: names[online.side] });
+  introduce();
 }
 
 /**
@@ -457,11 +467,11 @@ function onMessage(message) {
   switch (message.t) {
     case 'peer':
       toTitle();
-      if (message.here) send({ t: 'name', name: names[online.side] });
-      else showOverlay(`${names[other]} left. Game code: ${online.code}`);
+      if (message.here) introduce();
+      else showOverlay(`${nameOf(other)} left. Game code: ${online.code}`);
       break;
     case 'name':
-      setName(other, message.name);
+      setPlayer(other, message.name, message.kid);
       break;
     case 'paddle':
       remoteY = message.y;
@@ -512,7 +522,7 @@ function judgeOnline(prevX, prevY, dt) {
       ball.x = contactX(defender);
       ball.y = prevY;
       waitTime += dt;
-      if (waitTime > 3) showOverlay(`Waiting for ${names[defender]}\u2026`);
+      if (waitTime > 3) showOverlay(`Waiting for ${nameOf(defender)}\u2026`);
     }
   }
   if (ball.x + BALL.r < 0 || ball.x - BALL.r > COURT.w) {
@@ -766,19 +776,70 @@ serveButton.addEventListener('pointerdown', (e) => {
   serve();
 });
 
-// --- Input: click a name to change it ---
+// --- Input: click a name or picture to change it ---
 
 /**
- * Changes a player's name on the scoreboard.
+ * Gives the name to show for a player, numbered if both players have the same one.
+ * @param {Side} side Player side.
+ * @returns {string} For example "GIRL", or "GIRL 2" when two girls play.
+ */
+function nameOf(side) {
+  if (names.left !== names.right) return names[side];
+  return `${names[side]} ${side === 'left' ? 1 : 2}`;
+}
+
+/** Writes both names and pictures into the header. */
+function showPlayers() {
+  for (const side of SIDES) {
+    const suffix = side === 'left' ? 'Left' : 'Right';
+    document.getElementById(`name${suffix}`).textContent = nameOf(side);
+    const picture = document.getElementById(`kid${suffix}`);
+    picture.style.backgroundImage = `url("assets/${kids[side]}.png${VERSION}")`;
+    picture.title = `Click to switch to a ${otherKid(kids[side])}`;
+    picture.setAttribute('aria-label', `${nameOf(side)} is a ${kids[side]}. Switch to a ${otherKid(kids[side])}`);
+  }
+}
+
+/**
+ * Gives the other choice of child.
+ * @param {Kid} kid Current choice.
+ * @returns {Kid} The one it would switch to.
+ */
+function otherKid(kid) {
+  return kid === 'girl' ? 'boy' : 'girl';
+}
+
+/**
+ * Changes a player's name and child on the scoreboard.
  * @param {Side} side Player side.
  * @param {string} name New name.
+ * @param {Kid} [kid] Girl or boy; unchanged if left out.
  */
-function setName(side, name) {
+function setPlayer(side, name, kid = kids[side]) {
   names[side] = name;
-  document.getElementById(side === 'left' ? 'nameLeft' : 'nameRight').textContent = name;
+  kids[side] = kid;
+  showPlayers();
   if (phase === 'idle') showHelp();
   else if (phase === 'serving' && serveTimer <= 0) promptServe();
 }
+
+/**
+ * Wires one scoreboard picture to switch between girl and boy. A name that was
+ * never changed follows along.
+ * @param {Side} side Player side.
+ */
+function setUpKidPicker(side) {
+  const button = document.getElementById(side === 'left' ? 'kidLeft' : 'kidRight');
+  button.addEventListener('click', () => {
+    button.blur(); // so Space serves instead of pressing it again
+    if (online.side && online.side !== side) return; // theirs to change
+    const kid = otherKid(kids[side]);
+    const unnamed = names[side] === kids[side].toUpperCase();
+    setPlayer(side, unnamed ? kid.toUpperCase() : names[side], kid);
+    if (online.side === side) introduce();
+  });
+}
+SIDES.forEach(setUpKidPicker);
 
 /**
  * Wires one scoreboard name to its text box. Enter or leaving the box saves,
@@ -814,8 +875,8 @@ function setUpNameEditor(side) {
     editing = false;
     const typed = input.value.trim();
     if (!typed || typed === names[side]) return;
-    setName(side, typed);
-    if (online.side === side) send({ t: 'name', name: typed });
+    setPlayer(side, typed);
+    if (online.side === side) introduce();
   });
 }
 SIDES.forEach(setUpNameEditor);
@@ -835,6 +896,7 @@ document.body.classList.toggle('touch', isTouch);
 
 // --- Boot ---
 updateScore();
+showPlayers();
 showSwitches();
 loadBanter();
 new Phaser.Game({

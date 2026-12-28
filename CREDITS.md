@@ -11,7 +11,7 @@ The music, effects and crowd are original, generated in code by `sound.js`.
 
 ## Art
 
-The logo (`brand/picklepong.png`, `assets/logo.png`, `assets/icon.png`) belongs
+The logo (`brand/picklepong.png`, `assets/logo.png`, `assets/icon*.png`) belongs
 to ClarityPath and is not covered by the LPC licences below.
 
 The children and the grass come from the [Liberated Pixel Cup](https://lpc.opengameart.org)

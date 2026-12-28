@@ -5,15 +5,19 @@
 
 export const NAME_LENGTH = 10;
 export const CODE_LENGTH = 5;
+/** Who a player can be. @type {Kid[]} */
+export const KIDS = ['girl', 'boy'];
 /** No vowels (no accidental words) and nothing that looks like another character. */
 const CODE_LETTERS = 'BCDFGHJKMNPQRSTVWXZ';
 
 const COURT = { w: 800, h: 600 };
 const MAX_SPEED = 710; // a hair over the game's top ball speed, for rounding
 
+/** @typedef {'girl' | 'boy'} Kid */
+
 /**
  * @typedef {{t: 'start'}
- *   | {t: 'name', name: string}
+ *   | {t: 'name', name: string, kid?: Kid}
  *   | {t: 'paddle', y: number}
  *   | {t: 'hit', rally: number, x: number, y: number, dx: number, dy: number}
  *   | {t: 'pass', rally: number}
@@ -67,7 +71,8 @@ export function cleanMessage(raw) {
       return { t: 'start' };
     case 'name': {
       const name = typeof m.name === 'string' ? m.name.trim().slice(0, NAME_LENGTH) : '';
-      return name ? { t: 'name', name } : null;
+      if (!name) return null;
+      return KIDS.includes(m.kid) ? { t: 'name', name, kid: m.kid } : { t: 'name', name };
     }
     case 'paddle':
       return within(m.y, 0, COURT.h) ? { t: 'paddle', y: m.y } : null;
