@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pong</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header>
+        <h1>PONG</h1>
+        <div id="score">0 &ndash; 0</div>
+    </header>
+    <main id="stage">
+        <canvas id="pongCanvas" aria-label="Pong game board"></canvas>
+        <div id="overlay">Tap or press Space to start</div>
+        <div id="touchControls" aria-hidden="true">
+            <div class="pad-group">
+                <button class="pad-btn" data-paddle="left" data-dir="-1" aria-label="Left paddle up">&#9650;</button>
+                <button class="pad-btn" data-paddle="left" data-dir="1" aria-label="Left paddle down">&#9660;</button>
+            </div>
+            <div class="pad-group">
+                <button class="pad-btn" data-paddle="right" data-dir="-1" aria-label="Right paddle up">&#9650;</button>
+                <button class="pad-btn" data-paddle="right" data-dir="1" aria-label="Right paddle down">&#9660;</button>
+            </div>
+        </div>
+    </main>
+    <script src="script.js"></script>
+</body>
+</html>
