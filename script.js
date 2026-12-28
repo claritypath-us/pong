@@ -5,7 +5,7 @@
 import { fillNames, noBanter, parseBanter, pickLine } from './banter.js';
 import { dialogOpen, online, send, sendPaddle, setUpOnline } from './online.js';
 import { awardPoint, callScore, newScore, opponent, pointLabel } from './scoring.js';
-import { nextSoundMode, playSound, soundMode, unlockSound } from './sound.js';
+import { isOn, playSound, toggle, unlockSound } from './sound.js';
 
 /** @typedef {import('./scoring.js').Side} Side */
 
@@ -37,6 +37,7 @@ const splash = document.getElementById('splash');
 const splashButton = document.getElementById('splashButton');
 const serveButton = document.getElementById('serveButton');
 const soundButton = document.getElementById('soundButton');
+const musicButton = document.getElementById('musicButton');
 const touchControls = document.getElementById('touchControls');
 const isTouch = window.matchMedia('(pointer: coarse)').matches;
 
@@ -656,28 +657,28 @@ splash.addEventListener('click', enterGame);
 
 // --- Sound ---
 
-/** Labels the sound button with the current choice. */
-function showSoundMode() {
-  const [label, meaning] = {
-    all: ['\u266b All', 'music and effects'],
-    fx: ['\u266b FX', 'effects only'],
-    off: ['\u266b Off', 'off'],
-  }[soundMode()];
-  soundButton.textContent = label;
-  soundButton.title = `Sound: ${meaning}. Click to change (M)`;
-  soundButton.setAttribute('aria-label', `Sound: ${meaning}`);
+/** Labels both sound buttons. The music one is unavailable while everything is muted. */
+function showSwitches() {
+  soundButton.textContent = `Sound ${isOn('sound') ? 'on' : 'off'}`;
+  musicButton.textContent = `Music ${isOn('sound') && isOn('music') ? 'on' : 'off'}`;
+  musicButton.disabled = !isOn('sound');
 }
 
-/** Moves to the next sound choice. */
-function changeSound() {
-  nextSoundMode();
-  showSoundMode();
+/**
+ * Flips one sound switch and relabels the buttons.
+ * @param {import('./sound.js').Switch} name Which switch.
+ */
+function flip(name) {
+  toggle(name);
+  showSwitches();
 }
 
-soundButton.addEventListener('click', () => {
-  changeSound();
-  soundButton.blur(); // so Space serves instead of pressing it again
-});
+for (const [button, name] of [[soundButton, 'sound'], [musicButton, 'music']]) {
+  button.addEventListener('click', () => {
+    flip(name);
+    button.blur(); // so Space serves instead of pressing it again
+  });
+}
 // Any of these may be the first gesture, or the one after a phone call silences us.
 for (const type of ['click', 'pointerup', 'keydown']) window.addEventListener(type, unlockSound);
 
@@ -704,7 +705,7 @@ window.addEventListener('keydown', (e) => {
     if (phase === 'serving') serve();
     else start();
   } else if (keyName(e) === 'm') {
-    if (!e.repeat) changeSound();
+    if (!e.repeat) flip('sound');
   } else {
     keys.add(keyName(e));
   }
@@ -834,7 +835,7 @@ document.body.classList.toggle('touch', isTouch);
 
 // --- Boot ---
 updateScore();
-showSoundMode();
+showSwitches();
 loadBanter();
 new Phaser.Game({
   type: Phaser.AUTO,

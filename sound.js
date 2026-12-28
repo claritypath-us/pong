@@ -4,13 +4,11 @@
  */
 
 /**
- * @typedef {'all' | 'fx' | 'off'} SoundMode
+ * @typedef {'sound' | 'music'} Switch "sound" silences everything; "music" only the tune.
  * @typedef {'hit' | 'wall' | 'talk' | 'point' | 'match'} SoundName
  */
 
-/** @type {SoundMode[]} */
-const MODES = ['all', 'fx', 'off'];
-const STORAGE_KEY = 'picklepong-sound';
+const STORAGE_PREFIX = 'picklepong-';
 const MUSIC_LEVEL = 0.3;
 const MIN_GAP = 0.04; // seconds; a sound asked for twice at once plays once
 
@@ -34,22 +32,23 @@ let musicBus;
 let duck;
 /** @type {AudioBuffer} */
 let noise;
-let mode = savedMode();
+/** @type {Record<Switch, boolean>} */
+const switches = { sound: saved('sound'), music: saved('music') };
 let step = 0;
 let nextStepAt = 0;
 /** @type {Map<SoundName, number>} */
 const lastPlayed = new Map();
 
 /**
- * Reads the player's last choice.
- * @returns {SoundMode} Saved mode, or everything on.
+ * Reads one saved switch.
+ * @param {Switch} name Which switch.
+ * @returns {boolean} True unless the player turned it off.
  */
-function savedMode() {
+function saved(name) {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return MODES.includes(saved) ? saved : 'all';
+    return localStorage.getItem(STORAGE_PREFIX + name) !== 'off';
   } catch {
-    return 'all'; // storage is blocked
+    return true; // storage is blocked
   }
 }
 
@@ -196,7 +195,7 @@ function playMusic() {
   if (ctx.state !== 'running') return;
   nextStepAt = Math.max(nextStepAt, ctx.currentTime + 0.05); // catch up after a stall
   while (nextStepAt < ctx.currentTime + 0.25) {
-    if (mode === 'all') {
+    if (switches.sound && switches.music) {
       const at = nextStepAt;
       const beat = step % 8;
       const root = pitch(BASS[Math.floor(step / 8)]);
@@ -213,11 +212,11 @@ function playMusic() {
   }
 }
 
-/** Applies the current mode to the volume controls. */
-function applyMode() {
+/** Applies the switches to the volume controls. */
+function applySwitches() {
   if (!ctx) return;
-  fxBus.gain.setTargetAtTime(mode === 'off' ? 0 : 0.8, ctx.currentTime, 0.02);
-  musicBus.gain.setTargetAtTime(mode === 'all' ? MUSIC_LEVEL : 0, ctx.currentTime, 0.02);
+  fxBus.gain.setTargetAtTime(switches.sound ? 0.8 : 0, ctx.currentTime, 0.02);
+  musicBus.gain.setTargetAtTime(switches.sound && switches.music ? MUSIC_LEVEL : 0, ctx.currentTime, 0.02);
 }
 
 /** Builds the mixer, noise source and music timer. */
@@ -236,7 +235,7 @@ function build() {
   for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
   fxBus.gain.value = 0;
   musicBus.gain.value = 0;
-  applyMode();
+  applySwitches();
   setInterval(playMusic, 60);
 }
 
@@ -251,7 +250,7 @@ export function unlockSound() {
  * @param {SoundName} name Which one.
  */
 export function playSound(name) {
-  if (!ctx || ctx.state !== 'running' || mode === 'off') return;
+  if (!ctx || ctx.state !== 'running' || !switches.sound) return;
   const now = ctx.currentTime;
   if (now - (lastPlayed.get(name) ?? -1) < MIN_GAP) return;
   lastPlayed.set(name, now);
@@ -259,24 +258,24 @@ export function playSound(name) {
 }
 
 /**
- * Reports the current sound choice.
- * @returns {SoundMode} Mode.
+ * Reports a switch.
+ * @param {Switch} name Which switch.
+ * @returns {boolean} True if on.
  */
-export const soundMode = () => mode;
+export const isOn = (name) => switches[name];
 
 /**
- * Moves to the next choice (everything, effects only, silent) and remembers it.
- * @returns {SoundMode} The new mode.
+ * Flips a switch and remembers it for next time.
+ * @param {Switch} name Which switch.
  */
-export function nextSoundMode() {
-  mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
+export function toggle(name) {
+  switches[name] = !switches[name];
   try {
-    localStorage.setItem(STORAGE_KEY, mode);
+    localStorage.setItem(STORAGE_PREFIX + name, switches[name] ? 'on' : 'off');
   } catch {
     // Storage is blocked; the choice lasts until the page closes.
   }
-  applyMode();
-  return mode;
+  applySwitches();
 }
 
 document.addEventListener('visibilitychange', () => {

@@ -21,12 +21,12 @@ work: browsers block modules and images loaded from `file://`.
 ## Controls
 
 - Touch: drag on the left/right half of the court to move that paddle, or use the on-screen buttons. Tap **SERVE** to serve.
-- Keyboard: `W`/`S` for the girl, `Up`/`Down` for the boy, `Space` to start and to serve, `M` for sound.
+- Keyboard: `W`/`S` for the girl, `Up`/`Down` for the boy, `Space` to start and to serve, `M` to mute.
 
 The server holds the ball on their paddle. Serve while moving to aim the ball
 that way. Whoever wins the point serves next.
 
-The **♫** button steps through music and effects, effects only, and silence.
+**Sound** mutes everything; **Music** turns off just the tune. Both are remembered.
 
 ## Play online
 
