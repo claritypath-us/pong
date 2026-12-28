@@ -6,7 +6,8 @@ pigtails plays the left paddle, a boy in shorts the right. Built with
 
 ## Play
 
-<https://claritypath-us.github.io/pong/>, deployed from `main` by GitHub Pages.
+<https://claritypath.us/pong/>, served from `main` by GitHub Pages at
+<https://claritypath-us.github.io/pong/> through the ClarityPath Cloudflare proxy.
 
 ## Run locally
 
