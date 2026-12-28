@@ -15,6 +15,7 @@ const Phaser = window.Phaser;
 const COURT = { w: 800, h: 600 };
 const PADDLE = { w: 28, h: 116, margin: 62, speed: 480 }; // px/sec; margin leaves room for the child
 const BALL = { r: 8, speed: 340, maxSpeed: 700, spin: 0.35 };
+const VERSION = new URL(import.meta.url).search; // "?v=..." from index.html, passed on to the art
 const PIXEL = 2; // screen size of one art pixel
 const SERVE_DELAY = 2.4; // seconds between points, long enough for both players to talk
 const FIRST_SERVE_DELAY = 0.4; // seconds, so the tap that starts a match does not also serve
@@ -77,9 +78,9 @@ const drags = new Map(); // pointerId -> paddle side
 class CourtScene extends Phaser.Scene {
   /** Queues the baked LPC art. */
   preload() {
-    for (const name of ['court', 'ball', 'paddle']) this.load.image(name, `assets/${name}.png`);
+    for (const name of ['court', 'ball', 'paddle']) this.load.image(name, `assets/${name}.png${VERSION}`);
     for (const name of ['girl', 'boy']) {
-      this.load.spritesheet(name, `assets/${name}.png`, { frameWidth: 64, frameHeight: 64 });
+      this.load.spritesheet(name, `assets/${name}.png${VERSION}`, { frameWidth: 64, frameHeight: 64 });
     }
   }
 

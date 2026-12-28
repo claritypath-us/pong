@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "sprites": "node tools/build-sprites.mjs",
+    "stamp": "node tools/stamp.mjs",
     "test": "node --test"
   },
   "devDependencies": {

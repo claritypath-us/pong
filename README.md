@@ -58,6 +58,8 @@ list makes a shorter match.
 - `script.js`: Phaser scene, physics and input. `scoring.js`: scoring rules.
 - `sound.js`: music, effects and crowd, synthesised in the browser.
 - `online.js`: online connection and dialog. `protocol.js`: message rules shared with the server.
+- `npm run stamp`: run after changing any script, style or image, before committing.
+  It gives the files new addresses, so returning players never mix old and new ones.
 - `npm test`: scoring tests, and a check that `trashtalk.yaml` is valid.
 - `npm install && npm run sprites`: rebuild `assets/` from `tools/lpc-layers/` and `brand/`.
 

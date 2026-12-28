@@ -4,12 +4,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>PICKLEPONG</title>
-    <link rel="icon" href="assets/icon.png">
-    <link rel="stylesheet" href="styles.css">
+    <!-- The ?v= stamps are written by "npm run stamp"; they stop browsers mixing old and new files. -->
+    <script type="importmap">
+    {
+        "imports": {
+            "./banter.js": "./banter.js?v=dc129969",
+            "./online.js": "./online.js?v=dc129969",
+            "./protocol.js": "./protocol.js?v=dc129969",
+            "./scoring.js": "./scoring.js?v=dc129969",
+            "./sound.js": "./sound.js?v=dc129969"
+        }
+    }
+    </script>
+    <link rel="icon" href="assets/icon.png?v=dc129969">
+    <link rel="stylesheet" href="styles.css?v=dc129969">
 </head>
 <body>
     <div id="splash">
-        <img src="assets/logo.png" alt="PICKLEPONG" width="780" height="300">
+        <img src="assets/logo.png?v=dc129969" alt="PICKLEPONG" width="780" height="300">
         <button id="splashButton" type="button" disabled>Loading&hellip;</button>
         <div>
             <p>A Claritypath.us product.</p>
@@ -23,7 +35,7 @@
             <span class="points" id="pointsLeft">0</span>
         </div>
         <div class="title">
-            <h1><img src="assets/logo.png" alt="PICKLEPONG" width="780" height="300"></h1>
+            <h1><img src="assets/logo.png?v=dc129969" alt="PICKLEPONG" width="780" height="300"></h1>
             <div class="buttons">
                 <button id="onlineButton" type="button">Play online</button>
                 <button id="soundButton" type="button"></button>
@@ -78,6 +90,6 @@
         <button id="closeOnline" type="button">Close</button>
     </dialog>
     <script src="vendor/phaser.min.js"></script>
-    <script type="module" src="script.js"></script>
+    <script type="module" src="script.js?v=dc129969"></script>
 </body>
 </html>
