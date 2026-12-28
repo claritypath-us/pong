@@ -23,6 +23,41 @@ header {
 
 h1 { font-size: 1rem; margin: 0; letter-spacing: 2px; }
 
+.title { text-align: center; }
+.title button { margin-top: 4px; }
+
+button#onlineButton, dialog button, dialog input {
+    background: #000;
+    border: 1px solid #fff;
+    color: #fff;
+    font: 1rem monospace;
+    min-height: 44px;
+    padding: 4px 12px;
+}
+button#onlineButton { font-size: 0.8rem; min-height: 28px; }
+dialog button { cursor: pointer; }
+dialog button:hover { background: #333; }
+#createGame, #shareLink { background: #fff; color: #000; font-weight: bold; width: 100%; }
+
+dialog {
+    background: #000;
+    border: 2px solid #fff;
+    color: #fff;
+    max-width: min(22rem, 92vw);
+    text-align: center;
+}
+dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+dialog h2 { font-size: 1.1rem; margin: 0; }
+dialog label { display: block; margin: 16px 0 6px; }
+dialog .row { display: flex; gap: 8px; }
+dialog .row input { flex: 1; min-width: 0; text-transform: uppercase; }
+#gameCode { font-size: 2rem; font-weight: bold; letter-spacing: 6px; margin: 8px 0; user-select: all; }
+#onlineError { min-height: 1.2em; }
+
+/* Online, only your own buttons and name do anything */
+.online-left .pad-group:last-child, .online-right .pad-group:first-child { visibility: hidden; }
+.online-left #nameRight, .online-right #nameLeft { border-color: transparent; pointer-events: none; }
+
 /* Scoreboard: name, games won (boxed), points in the current game */
 .player { display: flex; align-items: center; gap: 8px; }
 .player.right { flex-direction: row-reverse; }
@@ -52,6 +87,7 @@ h1 { font-size: 1rem; margin: 0; letter-spacing: 2px; }
 @media (max-width: 600px) {
     .player { flex-wrap: wrap; }
     .name { min-height: 44px; }
+    button#onlineButton { min-height: 44px; }
     .name-input { height: 44px; }
     .player::after { content: ""; order: 1; flex-basis: 100%; }
     .player .games, .player .points { order: 2; }

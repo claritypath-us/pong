@@ -14,7 +14,10 @@
             <span class="games" title="Games"><span class="sr-only">Games </span><span id="gamesLeft">0</span></span>
             <span class="points" id="pointsLeft">0</span>
         </div>
-        <h1>PONG</h1>
+        <div class="title">
+            <h1>PONG</h1>
+            <button id="onlineButton" type="button">Play online</button>
+        </div>
         <div class="player right">
             <button class="name" id="nameRight" type="button" title="Click to change name">BOY</button>
             <input class="name-input" id="inputRight" type="text" maxlength="10" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Right player name" hidden>
@@ -40,6 +43,28 @@
         </div>
     </main>
     <footer>Art: <a href="https://github.com/claritypath-us/pong/blob/main/CREDITS.md">LPC contributors</a></footer>
+    <dialog id="onlineDialog" aria-labelledby="onlineTitle">
+        <h2 id="onlineTitle">Play online</h2>
+        <div id="onlineChoose">
+            <p>Each player uses their own phone or computer.</p>
+            <button id="createGame" type="button">Create a game</button>
+            <form id="joinForm">
+                <label for="codeInput">or join with a code</label>
+                <div class="row">
+                    <input id="codeInput" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KTBXW">
+                    <button type="submit">Join</button>
+                </div>
+            </form>
+        </div>
+        <div id="onlineWaiting" hidden>
+            <p>Send your friend the link, or tell them this code:</p>
+            <p id="gameCode"></p>
+            <button id="shareLink" type="button">Share link</button>
+            <p>The game opens when they join. Keep this page open.</p>
+        </div>
+        <p id="onlineError" role="alert"></p>
+        <button id="closeOnline" type="button">Close</button>
+    </dialog>
     <script src="vendor/phaser.min.js"></script>
     <script type="module" src="script.js"></script>
 </body>

@@ -23,10 +23,20 @@ work: browsers block modules and images loaded from `file://`.
 - Touch: drag on the left/right half of the court to move that paddle, or use the on-screen buttons.
 - Keyboard: `W`/`S` for the girl, `Up`/`Down` for the boy, `Space` to start.
 
+## Play online
+
+Press **Play online**, then **Create a game**, and send your friend the link or
+the 5-letter code. You are the girl, they are the boy, and each of you moves
+only your own paddle (any control works). If the guest drops out, the same link
+gets them back in; if the host leaves, the game ends.
+
+The two browsers talk through a small Cloudflare Worker, described in
+[worker/README.md](worker/README.md).
+
 ## Names and trash talk
 
 Click or tap a name on the scoreboard to change it (up to 10 characters). The
-rally pauses while you type. Names go back to GIRL and BOY on a refresh.
+rally pauses while you type, except online. Names go back to GIRL and BOY on a refresh.
 
 The winner of each point says a line from [trashtalk.yaml](trashtalk.yaml). Add
 your own there; the instructions are at the top of the file.
@@ -40,6 +50,7 @@ The scoreboard shows games in the outlined box and points in the white one.
 ## Development
 
 - `script.js`: Phaser scene, physics and input. `tennis.js`: scoring rules.
+- `online.js`: online connection and dialog. `protocol.js`: message rules shared with the server.
 - `npm test`: scoring tests, and a check that `trashtalk.yaml` is valid.
 - `npm install && npm run sprites`: rebuild `assets/` from `tools/lpc-layers/`.
 

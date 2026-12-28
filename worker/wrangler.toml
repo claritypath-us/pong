@@ -1,0 +1,29 @@
+# Pairs two PONG players and keeps their score. Deploy from this folder:
+#   wrangler deploy --dry-run && wrangler deploy
+name = "pong-rooms"
+account_id = "f651a0ab424d6d3941e49d5792aab050"
+main = "src/index.js"
+compatibility_date = "2026-11-25"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+# The free plan requires SQLite-backed Durable Objects.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+# At most 40 joins a minute from one address, to slow code guessing.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "7302"
+simple = { limit = 40, period = 60 }
+
+[vars]
+# Sites allowed to connect from a browser.
+ALLOWED_ORIGINS = "https://claritypath.us,https://www.claritypath.us,https://claritypath-us.github.io,http://localhost:8000,http://127.0.0.1:8000"
+
+[observability]
+enabled = true
