@@ -22,6 +22,14 @@ work: browsers block modules and images loaded from `file://`.
 - Touch: drag on the left/right half of the court to move that paddle, or use the on-screen buttons.
 - Keyboard: `W`/`S` for the girl, `Up`/`Down` for the boy, `Space` to start.
 
+## Names and trash talk
+
+Click or tap a name on the scoreboard to change it (up to 10 characters). The
+rally pauses while you type. Names go back to GIRL and BOY on a refresh.
+
+The winner of each point says a line from [trashtalk.yaml](trashtalk.yaml). Add
+your own there; the instructions are at the top of the file.
+
 ## Scoring
 
 Points go 0, 15, 30, 40, game, with deuce and advantage. First to 3 games, two
@@ -31,7 +39,7 @@ The scoreboard shows games in the outlined box and points in the white one.
 ## Development
 
 - `script.js`: Phaser scene, physics and input. `tennis.js`: scoring rules.
-- `npm test`: scoring tests.
+- `npm test`: scoring tests, and a check that `trashtalk.yaml` is valid.
 - `npm install && npm run sprites`: rebuild `assets/` from `tools/lpc-layers/`.
 
 Art licences and authors are in [CREDITS.md](CREDITS.md).

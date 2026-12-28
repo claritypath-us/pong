@@ -1,0 +1,43 @@
+# TRASH TALK
+#
+# Add a line: start it with "  - " and put the words in "double quotes".
+# The winner of the point says it, in a speech bubble.
+#
+#   WINNER  becomes the name of the player who just won
+#   LOSER   becomes the name of the player who just lost
+#
+# Keep it friendly, and under about 60 characters so it fits on a phone.
+# Save, refresh the page, and your new line is in the mix.
+
+# After winning a normal point
+point:
+  - "Too easy, LOSER!"
+  - "Was that your racket or a pancake?"
+  - "Blink and you miss it, LOSER!"
+  - "My grandma hits harder than that!"
+  - "Did you see that? No? Exactly!"
+  - "WINNER one, gravity zero!"
+  - "Hey LOSER, the ball is the round thing!"
+  - "I was barely even trying!"
+  - "Need a bigger paddle, LOSER?"
+  - "Whoosh! That was the sound of my point."
+  - "Your shoelace is untied. Oh wait, no shoes!"
+  - "Somebody call a ball doctor!"
+  - "I do this before breakfast!"
+  - "Nice try, LOSER. Emphasis on try!"
+  - "That one had your name on it, LOSER!"
+
+# After winning a game
+game:
+  - "Game WINNER! Snack break, LOSER?"
+  - "I'll sign autographs later!"
+  - "Put that one on the fridge!"
+  - "LOSER, I accept apologies in cookies."
+  - "And that's how it's done!"
+
+# After winning the whole match
+match:
+  - "WINNER is the champion! Good game, LOSER!"
+  - "Bow before the paddle! Rematch, LOSER?"
+  - "Winner picks the ice cream flavour!"
+  - "Undefeated! Please ignore all other days."

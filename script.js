@@ -1,6 +1,7 @@
 /**
  * PONG: Phaser scene, input and scoreboard. Scoring rules live in tennis.js.
  */
+import { fillNames, parseBanter, pickLine } from './banter.js';
 import { awardPoint, callScore, newScore, opponent, pointLabel } from './tennis.js';
 
 /** @typedef {import('./tennis.js').Side} Side */
@@ -12,8 +13,8 @@ const COURT = { w: 800, h: 600 };
 const PADDLE = { w: 12, h: 100, margin: 72, speed: 480 }; // px/sec; margin leaves room for the child
 const BALL = { r: 8, speed: 340, maxSpeed: 700, spin: 0.35 };
 const PIXEL = 2; // screen size of one art pixel
-const SERVE_DELAY = 1300; // ms between points, long enough to read the call
-const NAMES = { left: 'Girl', right: 'Boy' };
+const SERVE_DELAY = 1800; // ms between points, long enough to read the call
+const BUBBLE_TIME = 3500; // ms; outlasts the serve, which heads away from the talker
 /** @type {Side[]} */
 const SIDES = ['left', 'right'];
 
@@ -23,7 +24,9 @@ const ROW = { left: 9, front: 18, right: 27 };
 
 // --- DOM ---
 const courtEl = document.getElementById('court');
+const hud = document.getElementById('hud');
 const overlay = document.getElementById('overlay');
+const bubble = document.getElementById('bubble');
 const touchControls = document.getElementById('touchControls');
 const isTouch = window.matchMedia('(pointer: coarse)').matches;
 
@@ -31,6 +34,16 @@ const isTouch = window.matchMedia('(pointer: coarse)').matches;
 /** @type {'loading' | 'idle' | 'serving' | 'playing' | 'over'} */
 let phase = 'loading';
 let score = newScore();
+/** Player names; click one on the scoreboard to change it. */
+const names = { left: 'GIRL', right: 'BOY' };
+/** True while a name is being typed; the rally waits. */
+let editing = false;
+/** @type {import('./banter.js').Banter} */
+let banter = { point: [], game: [], match: [] };
+let lastLine;
+let bubbleTimer = 0;
+/** @type {Side} */
+let talker = 'left';
 let serveDir = 1;
 let serveTimer = 0;
 const paddles = {
@@ -78,9 +91,9 @@ class CourtScene extends Phaser.Scene {
     this.pose = { left: { lunge: 0, hop: 0 }, right: { lunge: 0, hop: 0 } };
 
     phase = 'idle';
-    showOverlay(isTouch
-      ? 'Drag left/right half to move that paddle. Tap to start.'
-      : 'W/S = girl, \u2191/\u2193 = boy. Space to start.');
+    this.scale.on('resize', fitHud);
+    fitHud();
+    showHelp();
   }
 
   /**
@@ -95,6 +108,7 @@ class CourtScene extends Phaser.Scene {
     if (event?.point) this.celebrate(event.point);
 
     for (const side of SIDES) this.drawSide(side);
+    placeBubble();
     this.ballSprite.setPosition(ball.x, ball.y);
     this.ballSprite.rotation += ball.dx * ms * 0.00002;
   }
@@ -183,6 +197,66 @@ function hideOverlay() {
   overlay.classList.add('hidden');
 }
 
+/** Shows the title-screen instructions with the current names. */
+function showHelp() {
+  showOverlay(isTouch
+    ? 'Drag left/right half to move that paddle. Tap to start.'
+    : `W/S = ${names.left}, \u2191/\u2193 = ${names.right}. Space to start.`);
+}
+
+/** Lays the message layer exactly over the scaled court. */
+function fitHud() {
+  const court = courtEl.querySelector('canvas').getBoundingClientRect();
+  const stage = hud.parentElement.getBoundingClientRect();
+  hud.style.left = `${court.left - stage.left}px`;
+  hud.style.top = `${court.top - stage.top}px`;
+  hud.style.width = `${court.width}px`;
+  hud.style.height = `${court.height}px`;
+}
+
+// --- Trash talk ---
+
+/** Loads trashtalk.yaml. The game still works, silently, if it is broken. */
+async function loadBanter() {
+  try {
+    const response = await fetch('trashtalk.yaml', { cache: 'no-cache' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    banter = parseBanter(await response.text());
+  } catch (error) {
+    console.error('No trash talk: trashtalk.yaml could not be used.', error);
+  }
+}
+
+/**
+ * Has the winner say a line.
+ * @param {Side} winner Side that won.
+ * @param {import('./banter.js').Occasion} occasion What was won.
+ */
+function trashTalk(winner, occasion) {
+  const line = pickLine(banter[occasion], lastLine);
+  if (line === undefined) return;
+  lastLine = line;
+  talker = winner;
+  bubble.textContent = fillNames(line, names[winner], names[opponent(winner)]);
+  bubble.classList.toggle('right', winner === 'right');
+  bubble.classList.remove('hidden');
+  placeBubble();
+  clearTimeout(bubbleTimer);
+  if (occasion !== 'match') bubbleTimer = setTimeout(hideBubble, BUBBLE_TIME);
+}
+
+/** Hides the speech bubble. */
+function hideBubble() {
+  clearTimeout(bubbleTimer);
+  bubble.classList.add('hidden');
+}
+
+/** Keeps the bubble level with the talker, clear of the score call at the top. */
+function placeBubble() {
+  const y = ((paddles[talker].y + PADDLE.h / 2) / COURT.h) * 100;
+  bubble.style.top = `${Math.max(36, Math.min(84, y))}%`;
+}
+
 // --- Game flow ---
 
 /**
@@ -212,6 +286,7 @@ function serve() {
 function start() {
   if (phase !== 'idle' && phase !== 'over') return;
   score = newScore();
+  hideBubble();
   updateScore();
   for (const side of SIDES) paddles[side].y = (COURT.h - PADDLE.h) / 2;
   queueServe(Math.random() < 0.5 ? 1 : -1);
@@ -230,12 +305,13 @@ function point(winner) {
   queueServe(winner === 'left' ? 1 : -1);
   if (won === 'match') {
     phase = 'over';
-    showOverlay(`Game, set, match: ${NAMES[winner]}! ${games}. ${isTouch ? 'Tap' : 'Press Space'} to play again`);
+    showOverlay(`Game, set, match: ${names[winner]}! ${games}. ${isTouch ? 'Tap' : 'Press Space'} to play again`);
   } else if (won === 'game') {
-    showOverlay(`Game ${NAMES[winner]}! Games ${games}`);
+    showOverlay(`Game ${names[winner]}! Games ${games}`);
   } else {
-    showOverlay(callScore(score, NAMES));
+    showOverlay(callScore(score, names));
   }
+  trashTalk(winner, won);
 }
 
 // --- Physics ---
@@ -297,6 +373,7 @@ function hitPaddle(side, prevX) {
  * @returns {{hit?: Side, point?: Side} | null} What happened, for animation.
  */
 function step(dt) {
+  if (editing) return null;
   movePaddle('left', keys.has('w') || held.leftUp, keys.has('s') || held.leftDown, dt);
   movePaddle('right', keys.has('ArrowUp') || held.rightUp, keys.has('ArrowDown') || held.rightDown, dt);
 
@@ -340,6 +417,7 @@ function step(dt) {
 const keyName = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
 
 window.addEventListener('keydown', (e) => {
+  if (editing) return; // typing a name, not playing
   if ([' ', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault();
   if (e.key === ' ') start();
   else keys.add(keyName(e));
@@ -375,6 +453,10 @@ function endDrag(e) {
 
 courtEl.addEventListener('pointerdown', (e) => {
   if (phase === 'loading') return;
+  if (editing) {
+    document.activeElement.blur(); // tapping away saves the name
+    return;
+  }
   e.preventDefault();
   start();
   courtEl.setPointerCapture(e.pointerId);
@@ -389,6 +471,46 @@ courtEl.addEventListener('pointermove', (e) => {
 });
 courtEl.addEventListener('pointerup', endDrag);
 courtEl.addEventListener('pointercancel', endDrag);
+
+// --- Input: click a name to change it ---
+
+/**
+ * Wires one scoreboard name to its text box. Enter or leaving the box saves,
+ * Escape cancels, and a blank name keeps the old one.
+ * @param {Side} side Player side.
+ */
+function setUpNameEditor(side) {
+  const suffix = side === 'left' ? 'Left' : 'Right';
+  const button = document.getElementById(`name${suffix}`);
+  const input = document.getElementById(`input${suffix}`);
+
+  button.addEventListener('click', () => {
+    editing = true;
+    keys.clear();
+    input.value = names[side];
+    button.hidden = true;
+    input.hidden = false;
+    input.focus();
+    input.select();
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    if (e.key === 'Escape') input.value = '';
+    if (e.key === 'Enter' || e.key === 'Escape') {
+      e.preventDefault();
+      input.blur();
+    }
+  });
+  input.addEventListener('blur', () => {
+    names[side] = input.value.trim() || names[side];
+    button.textContent = names[side];
+    input.hidden = true;
+    button.hidden = false;
+    editing = false;
+    if (phase === 'idle') showHelp();
+  });
+}
+SIDES.forEach(setUpNameEditor);
 
 // --- Input: on-screen buttons (hold to move) ---
 touchControls.querySelectorAll('.pad-btn').forEach((btn) => {
@@ -405,6 +527,7 @@ document.body.classList.toggle('touch', isTouch);
 
 // --- Boot ---
 updateScore();
+loadBanter();
 new Phaser.Game({
   type: Phaser.AUTO,
   parent: courtEl,

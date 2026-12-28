@@ -9,20 +9,25 @@
 <body>
     <header>
         <div class="player">
-            <span class="name">GIRL</span>
+            <button class="name" id="nameLeft" type="button" title="Click to change name">GIRL</button>
+            <input class="name-input" id="inputLeft" type="text" maxlength="10" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Left player name" hidden>
             <span class="games" title="Games"><span class="sr-only">Games </span><span id="gamesLeft">0</span></span>
             <span class="points" id="pointsLeft">0</span>
         </div>
         <h1>PONG</h1>
         <div class="player right">
-            <span class="name">BOY</span>
+            <button class="name" id="nameRight" type="button" title="Click to change name">BOY</button>
+            <input class="name-input" id="inputRight" type="text" maxlength="10" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Right player name" hidden>
             <span class="games" title="Games"><span class="sr-only">Games </span><span id="gamesRight">0</span></span>
             <span class="points" id="pointsRight">0</span>
         </div>
     </header>
     <main id="stage">
         <div id="court" role="img" aria-label="Pong tennis court"></div>
-        <div id="overlay" role="status">Loading&hellip;</div>
+        <div id="hud">
+            <div id="overlay" role="status">Loading&hellip;</div>
+            <div id="bubble" class="hidden" role="status"></div>
+        </div>
         <div id="touchControls" aria-hidden="true">
             <div class="pad-group">
                 <button class="pad-btn" data-paddle="left" data-dir="-1" aria-label="Left paddle up">&#9650;</button>

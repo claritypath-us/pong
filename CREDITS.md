@@ -3,6 +3,7 @@
 ## Engine
 
 [Phaser](https://phaser.io) 4.3.0, MIT licence (`vendor/phaser-LICENSE.md`).
+[js-yaml](https://github.com/nodeca/js-yaml), MIT licence (`vendor/js-yaml-LICENSE`).
 
 ## Art
 
