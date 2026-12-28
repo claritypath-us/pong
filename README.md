@@ -4,7 +4,11 @@ A mobile-friendly, black-and-white Pong with tennis scoring. A girl with
 pigtails plays the left paddle, a boy in shorts the right. Built with
 [Phaser](https://phaser.io) and Liberated Pixel Cup (LPC) art. No build step.
 
-## Run
+## Play
+
+<https://claritypath-us.github.io/pong/>, deployed from `main` by GitHub Pages.
+
+## Run locally
 
 Serve the folder and open it on your phone (or desktop):
 
